@@ -1,0 +1,208 @@
+// ============================================================
+// GriefBridge Shared Types
+// Used by both frontend (Next.js) and backend (FastAPI via OpenAPI)
+// ============================================================
+
+// ---- User & Session ----
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: string;
+  onboardingCompleted: boolean;
+}
+
+export interface GriefProfile {
+  id: string;
+  userId: string;
+  deceasedName: string;
+  deceasedRelationship: string;
+  dateOfPassing: string;
+  griefStage: GriefStage;
+  emotionalScore: number; // 0-10, updated by AI after each session
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GriefStage =
+  | "shock"
+  | "denial"
+  | "anger"
+  | "bargaining"
+  | "depression"
+  | "acceptance"
+  | "integration";
+
+// ---- Companion (Panel 1) ----
+export interface Message {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  timestamp: string;
+  emotionalContext?: EmotionalContext;
+}
+
+export interface EmotionalContext {
+  detectedEmotion: "grief" | "anger" | "overwhelmed" | "calm" | "hopeful" | "neutral";
+  distressLevel: number; // 0-10
+  mode: "support" | "task" | "memory";
+}
+
+export interface ConversationSession {
+  id: string;
+  userId: string;
+  messages: Message[];
+  startedAt: string;
+  endedAt?: string;
+  summary?: string;
+}
+
+// ---- Estate Intelligence (Panel 2) ----
+export interface EstateDocument {
+  id: string;
+  userId: string;
+  fileName: string;
+  fileType: DocumentType;
+  fileUrl: string;
+  uploadedAt: string;
+  processed: boolean;
+  extractedData?: ExtractedDocumentData;
+}
+
+export type DocumentType =
+  | "will"
+  | "insurance_policy"
+  | "bank_statement"
+  | "property_deed"
+  | "tax_return"
+  | "subscription"
+  | "other";
+
+export interface ExtractedDocumentData {
+  documentType: DocumentType;
+  keyEntities: KeyEntity[];
+  importantDates: ImportantDate[];
+  monetaryValues: MonetaryValue[];
+  actionItems: ActionItem[];
+  anomalies: Anomaly[];
+  summary: string;
+}
+
+export interface KeyEntity {
+  name: string;
+  type: "person" | "organization" | "account" | "property" | "policy";
+  value?: string;
+  metadata?: Record<string, string>;
+}
+
+export interface ImportantDate {
+  label: string;
+  date: string;
+  urgency: "critical" | "high" | "medium" | "low";
+  daysUntil?: number;
+}
+
+export interface MonetaryValue {
+  label: string;
+  amount: number;
+  currency: string;
+  type: "asset" | "liability" | "insurance" | "account";
+}
+
+export interface ActionItem {
+  id: string;
+  title: string;
+  description: string;
+  category: TaskCategory;
+  priority: "critical" | "high" | "medium" | "low";
+  timeline: "week1" | "month1" | "month3" | "month6" | "year1";
+  completed: boolean;
+  dueDate?: string;
+  legalContext?: string;
+  sourceDocumentId?: string;
+}
+
+export type TaskCategory =
+  | "financial"
+  | "legal"
+  | "government"
+  | "subscriptions"
+  | "social_media"
+  | "insurance"
+  | "property"
+  | "medical"
+  | "personal";
+
+export interface Anomaly {
+  type: "expiring_soon" | "missing_document" | "discrepancy" | "urgent_action";
+  description: string;
+  urgency: "critical" | "high" | "medium";
+  relatedDocumentId?: string;
+  suggestedAction: string;
+}
+
+export interface EstateKnowledgeGraph {
+  userId: string;
+  totalAssets: number;
+  totalLiabilities: number;
+  currency: string;
+  entities: KeyEntity[];
+  relationships: EntityRelationship[];
+  tasksByTimeline: Record<string, ActionItem[]>;
+  anomalies: Anomaly[];
+  completionPercentage: number;
+  lastUpdated: string;
+}
+
+export interface EntityRelationship {
+  fromEntity: string;
+  toEntity: string;
+  relationshipType: string;
+}
+
+// ---- Memory Vault (Panel 3) ----
+export interface MemoryItem {
+  id: string;
+  userId: string;
+  type: "photo" | "voice_memo" | "video" | "text";
+  fileUrl?: string;
+  content?: string; // for text memories
+  caption?: string;
+  uploadedAt: string;
+  processed: boolean;
+  embedding?: number[];
+  tags?: string[];
+}
+
+export interface MemorialProfile {
+  id: string;
+  userId: string;
+  deceasedName: string;
+  styleProfile?: string; // AI-generated writing style description
+  memoryCount: number;
+  lastInteraction?: string;
+}
+
+export interface MemorialMessage {
+  id: string;
+  role: "user" | "memorial";
+  content: string;
+  timestamp: string;
+  sourceMemories?: string[]; // IDs of memories used to generate response
+}
+
+// ---- API Response Types ----
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+  message?: string;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+}
