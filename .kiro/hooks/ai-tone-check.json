@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "AI Tone Guidelines Reminder",
+      "trigger": "PostFileSave",
+      "description": "Reminds agent of GriefBridge tone and empathy guidelines when working on AI prompts",
+      "matcher": "chat|vault|companion|memorial",
+      "action": {
+        "type": "agent",
+        "prompt": "You are editing a file related to AI interactions in GriefBridge. Remember:\n- The companion AI tone must be warm, unhurried, and empathetic\n- Never use clinical language (deceased, bereavement period)\n- Always detect emotional distress and adapt response mode\n- Support mode (distress > 6): no tasks, only emotional support\n- Task mode (distress < 3): practical guidance is appropriate\n- See .kiro/steering/ai-tone-guidelines.md for full guidelines"
+      }
+    }
+  ]
+}

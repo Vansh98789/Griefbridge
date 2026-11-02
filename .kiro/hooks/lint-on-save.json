@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Lint TypeScript on Save",
+      "trigger": "PostFileSave",
+      "description": "Runs ESLint on TypeScript files after save to catch errors early",
+      "matcher": "\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "cd \"C:\\Users\\Vansh Maheshwari\\Desktop\\kiroween\\griefbridge\" && pnpm lint 2>&1 | tail -20"
+      }
+    }
+  ]
+}

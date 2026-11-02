@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Review New File Standards",
+      "trigger": "PostFileCreate",
+      "description": "Reviews new files for GriefBridge standards compliance",
+      "matcher": "\\.(ts|tsx|py)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A new file has been created in the GriefBridge project. Please check:\n1. If it's a TypeScript file, ensure it exports its types properly and imports from @griefbridge/shared where appropriate\n2. If it's a new API route, ensure it has proper auth checks (Clerk)\n3. If it's a new component, ensure it follows the dark memorial design system (glass-card, candle colors, Playfair serif for headings)\n4. If it's a Python file, ensure it has proper async/await patterns and error handling\nPoint out any issues briefly."
+      }
+    }
+  ]
+}
