@@ -1,0 +1,129 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap');
+
+@layer base {
+  :root {
+    --background: 240 15% 7%;
+    --foreground: 45 20% 88%;
+    --card: 240 15% 10%;
+    --card-foreground: 45 20% 88%;
+    --popover: 240 15% 10%;
+    --popover-foreground: 45 20% 88%;
+    --primary: 32 100% 52%;
+    --primary-foreground: 240 15% 7%;
+    --secondary: 270 30% 25%;
+    --secondary-foreground: 45 20% 88%;
+    --muted: 240 10% 18%;
+    --muted-foreground: 240 5% 55%;
+    --accent: 270 50% 60%;
+    --accent-foreground: 240 15% 7%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 10% 18%;
+    --input: 240 10% 15%;
+    --ring: 32 100% 52%;
+    --radius: 0.75rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', system-ui, sans-serif;
+    background-image: 
+      radial-gradient(ellipse at 20% 0%, rgba(125, 97, 178, 0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 100%, rgba(255, 122, 13, 0.05) 0%, transparent 50%);
+    min-height: 100vh;
+  }
+
+  h1, h2, h3 {
+    font-family: 'Playfair Display', Georgia, serif;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-muted;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-muted-foreground/30 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-muted-foreground/50;
+  }
+}
+
+@layer components {
+  /* Candle flame effect */
+  .candle-flame {
+    position: relative;
+  }
+
+  .candle-flame::after {
+    content: '';
+    position: absolute;
+    inset: -20px;
+    background: radial-gradient(ellipse, rgba(255, 154, 53, 0.15) 0%, transparent 70%);
+    pointer-events: none;
+    animation: glow 2s ease-in-out infinite;
+  }
+
+  /* Glass morphism card */
+  .glass-card {
+    @apply bg-card/60 backdrop-blur-sm border border-border/50;
+  }
+
+  /* Memorial text */
+  .memorial-text {
+    font-family: 'Playfair Display', Georgia, serif;
+    @apply text-candle-300 italic;
+  }
+
+  /* Typing indicator */
+  .typing-dot {
+    @apply inline-block w-2 h-2 rounded-full bg-candle-400 animate-pulse-soft;
+  }
+
+  .typing-dot:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .typing-dot:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  /* Gradient text */
+  .gradient-text {
+    @apply bg-gradient-to-r from-candle-400 to-memorial-400 bg-clip-text text-transparent;
+  }
+
+  /* Task priority indicators */
+  .priority-critical {
+    @apply border-l-4 border-red-500;
+  }
+
+  .priority-high {
+    @apply border-l-4 border-orange-500;
+  }
+
+  .priority-medium {
+    @apply border-l-4 border-yellow-500;
+  }
+
+  .priority-low {
+    @apply border-l-4 border-green-500;
+  }
+}
