@@ -1,0 +1,91 @@
+"use client";
+
+import { motion } from "framer-motion";
+import { TrendingUp, DollarSign, User, Building } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
+import type { EstateDocument } from "@griefbridge/shared";
+
+interface KnowledgeGraphSummaryProps {
+  documents: EstateDocument[];
+}
+
+export function KnowledgeGraphSummary({ documents }: KnowledgeGraphSummaryProps) {
+  // Aggregate data from all processed documents
+  const processed = documents.filter((d) => d.processed && d.extractedData);
+  const allEntities = processed.flatMap((d) => d.extractedData?.keyEntities ?? []);
+  const allValues = processed.flatMap((d) => d.extractedData?.monetaryValues ?? []);
+  const allActionItems = processed.flatMap((d) => d.extractedData?.actionItems ?? []);
+
+  const totalAssets = allValues
+    .filter((v) => v.type === "asset" || v.type === "account" || v.type === "insurance")
+    .reduce((sum, v) => sum + v.amount, 0);
+
+  const totalLiabilities = allValues
+    .filter((v) => v.type === "liability")
+    .reduce((sum, v) => sum + v.amount, 0);
+
+  const criticalTasks = allActionItems.filter((t) => t.priority === "critical");
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, height: 0 }}
+      animate={{ opacity: 1, height: "auto" }}
+      exit={{ opacity: 0, height: 0 }}
+      className="glass-card rounded-2xl p-6 mb-6"
+    >
+      <h3 className="font-serif text-lg font-semibold mb-4 flex items-center gap-2">
+        <TrendingUp className="w-5 h-5 text-memorial-400" />
+        Estate Overview
+      </h3>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div className="bg-muted/30 rounded-xl p-4 text-center">
+          <DollarSign className="w-5 h-5 text-green-400 mx-auto mb-1" />
+          <p className="text-xs text-muted-foreground">Total Assets</p>
+          <p className="text-lg font-semibold text-green-400 mt-1">
+            {totalAssets > 0 ? formatCurrency(totalAssets) : "—"}
+          </p>
+        </div>
+        <div className="bg-muted/30 rounded-xl p-4 text-center">
+          <DollarSign className="w-5 h-5 text-red-400 mx-auto mb-1" />
+          <p className="text-xs text-muted-foreground">Liabilities</p>
+          <p className="text-lg font-semibold text-red-400 mt-1">
+            {totalLiabilities > 0 ? formatCurrency(totalLiabilities) : "—"}
+          </p>
+        </div>
+        <div className="bg-muted/30 rounded-xl p-4 text-center">
+          <User className="w-5 h-5 text-memorial-400 mx-auto mb-1" />
+          <p className="text-xs text-muted-foreground">Entities Found</p>
+          <p className="text-lg font-semibold text-memorial-300 mt-1">
+            {allEntities.length}
+          </p>
+        </div>
+        <div className="bg-muted/30 rounded-xl p-4 text-center">
+          <Building className="w-5 h-5 text-candle-400 mx-auto mb-1" />
+          <p className="text-xs text-muted-foreground">Critical Tasks</p>
+          <p className="text-lg font-semibold text-candle-400 mt-1">
+            {criticalTasks.length}
+          </p>
+        </div>
+      </div>
+
+      {allEntities.length > 0 && (
+        <div>
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+            Key entities identified
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {allEntities.slice(0, 8).map((entity, i) => (
+              <span
+                key={i}
+                className="text-xs bg-memorial-500/10 text-memorial-300 px-2.5 py-1 rounded-full border border-memorial-400/20"
+              >
+                {entity.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </motion.div>
+  );
+}
