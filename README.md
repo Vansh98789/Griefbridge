@@ -172,4 +172,8 @@ MIT — see [LICENSE](./LICENSE)
 
 ---
 
-*Built with 🕯️ using Kiro — Kiroween 2026*
+## Acknowledgements
+
+Built with [Kiro IDE](https://kiro.dev) for Kiroween 2026 Hackathon.
+
+Grief resources: [What's Your Grief](https://whatsyourgrief.com) · [The Dinner Party](https://thedinnerparty.org)
