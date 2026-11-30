@@ -1,7 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { applyRules, breaksSupportRule, CALM_FALLBACK, parseReply } from "@/lib/companion-rules";
+import {
+  applyRules,
+  breaksSupportRule,
+  CALM_FALLBACK,
+  parseReply,
+  talksAboutTasks,
+} from "@/lib/companion-rules";
 import { fetchProfile, profilePromptSection } from "@/lib/profile";
+import {
+  COMPANION_MEMORY_LIMIT,
+  fetchMemoryLines,
+  fetchOpenTaskTitles,
+  memorySection,
+  taskSection,
+  wantsMemories,
+} from "@/lib/companion-context";
 import { checkUsage } from "@/lib/usage";
 import {
   CHAT_SAFETY_SETTINGS,
@@ -39,6 +53,7 @@ After every user message, internally assess:
 Mode rules:
 - Distress above 6: support mode only. Do NOT mention tasks, deadlines, paperwork, or legal or financial items. 2-4 short sentences.
 - Distress 3 to 6: acknowledge feelings first, then at most one gentle practical step if they seem ready.
+- When they are remembering the person they lost, stay with the memory and set the mode to "memory".
 - Distress below 3 and they ask a practical question: task mode is fine. One step at a time.
 
 IMPORTANT: You MUST respond ONLY with a valid JSON object. No markdown, no code fences, no extra text.
@@ -97,7 +112,22 @@ export async function POST(req: NextRequest) {
     }
 
     // Tell the companion who the person is talking about, if they shared it.
-    const system = SYSTEM_PROMPT + profilePromptSection(await fetchProfile(token));
+    // Extra context is fetched only when the message calls for it, so nothing more than needed is
+    // sent to the AI: saved memories when they are remembering, open tasks when they ask about
+    // practical matters. If either can't be fetched, the reply is written without it.
+    const lastMessage = turns[turns.length - 1].content;
+    const [profile, memories, taskTitles] = await Promise.all([
+      fetchProfile(token),
+      wantsMemories(lastMessage)
+        ? fetchMemoryLines(token, lastMessage, COMPANION_MEMORY_LIMIT, 300)
+        : null,
+      talksAboutTasks(lastMessage) ? fetchOpenTaskTitles(token) : null,
+    ]);
+    const system =
+      SYSTEM_PROMPT +
+      profilePromptSection(profile) +
+      memorySection(memories ?? []) +
+      taskSection(taskTitles ?? []);
 
     let reply = applyRules(parseReply(await askModel(turns, system)));
 

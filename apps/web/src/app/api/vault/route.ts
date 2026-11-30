@@ -8,6 +8,7 @@ import {
   toGeminiHistory,
 } from "@/lib/gemini";
 import { fetchProfile, profilePromptSection } from "@/lib/profile";
+import { fetchMemoryLines } from "@/lib/companion-context";
 import { checkUsage } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
@@ -23,44 +24,6 @@ Never fabricate things you don't know. Say "I'm not sure" gracefully.
 Keep responses short and warm — 2-4 sentences.`;
 
 const FALLBACK_REPLY = "I'm here with you. What would you like to remember today?";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-const MEMORY_LABELS: Record<string, string> = {
-  photo: "Photo",
-  voice_memo: "Voice memo",
-  video: "Video",
-  text: "Note",
-};
-// A caption that is just a file name (IMG_2041.jpg) says nothing about the memory.
-const LOOKS_LIKE_FILE_NAME = /\.[a-z0-9]{2,4}$/i;
-
-/** Asks FastAPI for the user's memories most related to `query`. Returns null if unavailable. */
-async function findRelevantMemories(
-  token: string | null,
-  query: string
-): Promise<string[] | null> {
-  if (!token || !query.trim()) return null;
-  try {
-    const response = await fetch(`${API_URL}/api/vault/search`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ query: query.slice(0, 2000), limit: 8 }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    return (data.memories as Array<{ type: string; caption?: string; content?: string }>)
-      .map((m) => {
-        const caption = m.caption && !LOOKS_LIKE_FILE_NAME.test(m.caption) ? m.caption : "";
-        const text = [caption, m.content].filter(Boolean).join(" — ").slice(0, 800);
-        return text ? `- ${MEMORY_LABELS[m.type] ?? "Memory"}: ${text}` : "";
-      })
-      .filter(Boolean);
-  } catch (error) {
-    console.error("Memory search failed, using fallback context:", error);
-    return null;
-  }
-}
 
 export async function POST(req: NextRequest) {
   try {
@@ -89,7 +52,7 @@ export async function POST(req: NextRequest) {
     // fall back to the captions the browser sent so the chat still works.
     const lastUserMessage = turns[turns.length - 1].content;
     const [relevant, profile] = await Promise.all([
-      findRelevantMemories(token, lastUserMessage),
+      fetchMemoryLines(token, lastUserMessage, 8),
       fetchProfile(token),
     ]);
     const fallbackContext = Array.isArray(body?.memoryContext)

@@ -91,6 +91,11 @@ The loved one's name and date of passing are never sent to the AI; they are fill
 Tasks with no `document_id` are the default checklist (created once per user); tasks with a
 `document_id` came from an uploaded document.
 
+Companion context: `apps/web/src/lib/companion-context.ts` adds saved memories (only when the
+message is about remembering) and open task titles (only when it is about practical matters) to the
+Companion's prompt. Each is fetched from the API on demand, trimmed, cleaned and left out if the
+fetch fails. Whatever is added to a prompt must also be listed on the Settings page
+(`lib/privacy.ts`).
 Estate insights: `app/services/estate_insights.py` works out ending dates, names shared between
 documents, possible duplicates and papers that may be missing, from the data already extracted. It
 is plain code with no AI call, and wording stays tentative ("may", "possibly"). Closing a
