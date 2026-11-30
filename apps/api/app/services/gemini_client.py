@@ -72,3 +72,60 @@ async def gemini_embed(text: str, task_type: str = "RETRIEVAL_DOCUMENT") -> list
     if not response.embeddings or response.embeddings[0].values is None:
         raise RuntimeError("Gemini returned no embedding.")
     return list(response.embeddings[0].values)
+
+
+# ---------- transcripts for recordings Groq can't take ----------
+MEDIA_MIME_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+}
+# Videos are processed by Google before they can be read; wait at most this long.
+FILE_READY_TIMEOUT_SECONDS = 120
+FILE_POLL_SECONDS = 2
+
+TRANSCRIBE_PROMPT = (
+    "Write out, word for word, everything that is said in this recording. "
+    "Only the spoken words, as plain text, with no headings, labels, timestamps or commentary. "
+    "If nobody speaks, reply with nothing at all."
+)
+
+
+async def gemini_transcribe(file_path: str, ext: str) -> str:
+    """Transcribe a recording with Gemini. Used for files Groq can't take (.mov, over 25 MB).
+
+    The file is uploaded to Gemini's file store, read, and then deleted straight away. Raises on
+    failure; the caller decides what to do.
+    """
+    import asyncio
+
+    mime_type = MEDIA_MIME_TYPES.get(ext.lower())
+    if not mime_type:
+        raise ValueError(f"Gemini can't transcribe {ext} files.")
+    client = _get_client()
+    uploaded = await client.aio.files.upload(file=file_path, config=types.UploadFileConfig(mime_type=mime_type))
+    try:
+        waited = 0
+        while uploaded.state == types.FileState.PROCESSING:
+            if waited >= FILE_READY_TIMEOUT_SECONDS:
+                raise TimeoutError("The recording took too long to prepare.")
+            await asyncio.sleep(FILE_POLL_SECONDS)
+            waited += FILE_POLL_SECONDS
+            uploaded = await client.aio.files.get(name=uploaded.name)
+        if uploaded.state == types.FileState.FAILED:
+            raise RuntimeError("Gemini could not read the recording.")
+        text = await gemini_generate(
+            [types.Part.from_uri(file_uri=uploaded.uri, mime_type=uploaded.mime_type or mime_type), TRANSCRIBE_PROMPT],
+            temperature=0.0,
+            max_output_tokens=8192,
+        )
+        return text.strip()
+    finally:
+        try:
+            await client.aio.files.delete(name=uploaded.name)
+        except Exception as e:  # it expires on its own after 48 hours anyway
+            print(f"Could not delete the uploaded recording from Gemini: {e}")

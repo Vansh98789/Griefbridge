@@ -23,33 +23,45 @@ async def test_photo_without_description_is_still_saved(client, fake_ai):
     assert response.status_code == 200 and response.json()["memory"]["content"] is None
 
 
-async def test_audio_and_mp4_are_transcribed_but_mov_is_not(client, fake_ai):
-    calls = fake_ai["calls"]["transcribe"]
+async def test_audio_and_mp4_go_to_groq_and_mov_goes_to_gemini(client, fake_ai):
+    groq, gemini = fake_ai["calls"]["transcribe"], fake_ai["calls"]["gemini_transcribe"]
     audio = (await upload(client, "memo.mp3", MP3, "audio/mpeg")).json()
     video = (await upload(client, "clip.mp4", MP4, "video/mp4")).json()
     mov = (await upload(client, "clip.mov", MOV, "video/quicktime")).json()
-
     assert audio["memory"]["content"] == "we went fishing at the lake" and audio["notices"] == []
     assert video["memory"]["content"] == "we went fishing at the lake"
-    assert len(calls) == 2 and calls[0].endswith(".mp3") and calls[1].endswith(".mp4")
-    assert mov["memory"]["content"] is None
-    assert ".mov" in mov["notices"][0] and "transcript" in mov["notices"][0]
+    assert len(groq) == 2 and groq[0].endswith(".mp3") and groq[1].endswith(".mp4")
+    assert mov["memory"]["content"] == "we went sailing on the bay" and mov["notices"] == []
+    assert gemini == [".mov"]
 
 
-async def test_failed_transcription_is_saved_with_a_notice(client, fake_ai):
+async def test_gemini_is_a_second_try_when_groq_fails(client, fake_ai):
     fake_ai["state"]["transcript"] = ""
+    body = (await upload(client, "memo.mp3", MP3, "audio/mpeg")).json()
+    assert body["memory"]["content"] == "we went sailing on the bay" and body["notices"] == []
+    assert fake_ai["calls"]["gemini_transcribe"] == [".mp3"]
+
+
+async def test_when_both_fail_the_memory_is_saved_with_a_notice(client, fake_ai):
+    fake_ai["state"]["transcript"] = ""
+    fake_ai["state"]["gemini_transcript"] = ""
     body = (await upload(client, "memo.mp3", MP3, "audio/mpeg")).json()
     assert body["memory"]["content"] is None
     assert "couldn't transcribe" in body["notices"][0]
 
 
-async def test_large_audio_is_saved_with_a_notice_and_not_sent_for_transcription(client, fake_ai, monkeypatch):
+async def test_large_audio_skips_groq_and_is_transcribed_by_gemini(client, fake_ai, monkeypatch):
     from app.routers import vault
     monkeypatch.setattr(vault, "GROQ_MAX_AUDIO_BYTES", 10)
     body = (await upload(client, "long.mp3", MP3, "audio/mpeg")).json()
-    assert "25 MB" in body["notices"][0]
     assert fake_ai["calls"]["transcribe"] == []
+    assert fake_ai["calls"]["gemini_transcribe"] == [".mp3"]
+    assert body["memory"]["content"] == "we went sailing on the bay" and body["notices"] == []
 
+
+async def test_photos_are_never_sent_for_transcription(client, fake_ai):
+    await upload(client, "lake.jpg", JPEG, "image/jpeg")
+    assert fake_ai["calls"]["transcribe"] == [] and fake_ai["calls"]["gemini_transcribe"] == []
 
 async def test_upload_validation(client, fake_ai, monkeypatch):
     from app.routers import vault
