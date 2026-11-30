@@ -91,6 +91,11 @@ The loved one's name and date of passing are never sent to the AI; they are fill
 Tasks with no `document_id` are the default checklist (created once per user); tasks with a
 `document_id` came from an uploaded document.
 
+Saved conversations: optional and off by default. `app/services/conversation_service.py` stores
+Companion messages in `companion_messages` only when the person's `user_preferences` row says
+so (checked on the server, not just in the browser), keeps the latest 500, and returns the latest
+50 when the page opens. The Companion page saves each exchange after the reply. Anything that
+stores more of a person's words must be added to export, removal and the Settings page together.
 Companion context: `apps/web/src/lib/companion-context.ts` adds saved memories (only when the
 message is about remembering) and open task titles (only when it is about practical matters) to the
 Companion's prompt. Each is fetched from the API on demand, trimmed, cleaned and left out if the

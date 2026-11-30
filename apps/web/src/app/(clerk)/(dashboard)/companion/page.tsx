@@ -6,7 +6,10 @@ import { Send, Heart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CompanionMessage } from "@/components/companion/companion-message";
 import { EmotionalStateIndicator } from "@/components/companion/emotional-state-indicator";
-import type { Message, EmotionalContext } from "@griefbridge/shared";
+import Link from "next/link";
+import { readApiError, useApi } from "@/lib/use-api";
+import { exchangePayload, lastEmotion, savedToMessages } from "@/lib/saved-conversation";
+import type { Message, EmotionalContext, SavedConversation } from "@griefbridge/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -30,12 +33,58 @@ export default function CompanionPage() {
   const [currentEmotion, setCurrentEmotion] = useState<EmotionalContext>(
     INITIAL_MESSAGE.emotionalContext!
   );
+  const api = useApi();
+  // Saving is off until the person turns it on in Settings. The server enforces that too.
+  const [saving, setSaving] = useState<boolean | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
+
+  // Bring back the saved conversation, if the person chose to keep it.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await api("/api/conversations");
+        if (!response.ok) throw new Error(await readApiError(response));
+        const saved: SavedConversation = await response.json();
+        if (cancelled) return;
+        setSaving(saved.enabled);
+        const restored = savedToMessages(saved);
+        if (restored.length) {
+          // Keep the greeting first, and anything already typed after the restored messages.
+          setMessages((prev) => [prev[0], ...restored, ...prev.slice(1)]);
+          const emotion = lastEmotion(restored);
+          if (emotion) setCurrentEmotion(emotion);
+        }
+      } catch (err) {
+        // Saved conversations are optional: the Companion works without them.
+        console.error("Failed to load saved conversation:", err);
+        if (!cancelled) setSaving(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+
+  // Keep the latest exchange when saving is on. A failure here never interrupts the conversation.
+  const saveExchange = async (user: Message, reply: Message) => {
+    if (!saving) return;
+    try {
+      const response = await api("/api/conversations/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(exchangePayload(user, reply)),
+      });
+      if (!response.ok) throw new Error(await readApiError(response));
+    } catch (err) {
+      console.error("Failed to save conversation:", err);
+    }
+  };
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
@@ -94,6 +143,7 @@ export default function CompanionPage() {
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
+      void saveExchange(userMessage, assistantMessage);
       if (data.emotionalContext) {
         setCurrentEmotion(data.emotionalContext);
       }
@@ -135,6 +185,19 @@ export default function CompanionPage() {
           <div>
             <h1 className="font-serif text-2xl font-semibold">The Companion</h1>
             <p className="text-muted-foreground text-sm">Your AI grief companion</p>
+            {saving !== null && (
+              <p className="text-xs text-muted-foreground/60 mt-0.5">
+                {saving
+                  ? "This conversation is being kept for you. "
+                  : "This conversation isn't being kept. "}
+                <Link
+                  href="/settings"
+                  className="text-candle-400 hover:text-candle-300 underline-offset-2 hover:underline"
+                >
+                  Change this in Settings
+                </Link>
+              </p>
+            )}
           </div>
         </div>
         <EmotionalStateIndicator context={currentEmotion} />

@@ -314,6 +314,13 @@ export interface EstateInsights {
   missing: PossiblyMissing[];
 }
 
+// ---- Saved conversation ----
+/** What the API returns for the Companion conversation. Saving is off until the person turns it on. */
+export interface SavedConversation {
+  enabled: boolean;
+  savedCount: number;
+  messages: Message[];
+}
 // ---- API Response Types ----
 export interface ApiResponse<T> {
   success: boolean;
