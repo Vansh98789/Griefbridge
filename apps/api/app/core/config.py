@@ -14,8 +14,19 @@ class Settings(BaseSettings):
 
     # Google Gemini (FREE — get key at https://aistudio.google.com/app/apikey)
     GEMINI_API_KEY: str = ""
+    # Used for scanned-document OCR and the memorial profile. Change here if Google retires it.
+    GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
+
+    # Groq (FREE tier — get key at https://console.groq.com/keys)
+    # Used for audio transcription (Whisper) and document extraction.
+    GROQ_API_KEY: str = ""
+    GROQ_CHAT_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_WHISPER_MODEL: str = "whisper-large-v3-turbo"
 
     # Auth (Clerk JWT verification — FREE)
+    # The publishable key encodes the Clerk domain whose public keys verify session tokens.
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: str = ""
     CLERK_SECRET_KEY: Optional[str] = None
 
     # File Storage (Cloudflare R2 — FREE 10GB tier)
@@ -23,7 +34,6 @@ class Settings(BaseSettings):
     R2_ACCESS_KEY_ID: Optional[str] = None
     R2_SECRET_ACCESS_KEY: Optional[str] = None
     R2_BUCKET_NAME: str = "griefbridge-uploads"
-    R2_PUBLIC_URL: Optional[str] = None
 
     # CORS
     FRONTEND_URL: str = "http://localhost:3000"
@@ -34,6 +44,8 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = True
+        # The shared .env.example also holds web-only variables; ignore the ones the API doesn't use.
+        extra = "ignore"
 
 
 settings = Settings()
