@@ -175,7 +175,7 @@ export default function CompanionPage() {
       <motion.div
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex items-center justify-between mb-6"
+        className="flex flex-wrap items-center justify-between gap-3 mb-6"
       >
         <div className="flex items-center gap-3">
           <div className="relative">

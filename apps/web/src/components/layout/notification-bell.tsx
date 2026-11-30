@@ -100,7 +100,7 @@ export function NotificationBell() {
         <div
           role="dialog"
           aria-label="Notifications"
-          className="absolute right-0 top-full mt-2 w-80 max-h-[70vh] overflow-y-auto glass-card rounded-xl p-2 z-50 shadow-lg"
+          className="absolute right-0 top-full mt-2 w-[min(20rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto glass-card rounded-xl p-2 z-50 shadow-lg"
         >
           <div className="flex items-center justify-between px-2 py-1.5">
             <h3 className="font-serif text-sm font-semibold">A gentle look</h3>

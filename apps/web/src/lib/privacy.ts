@@ -31,6 +31,7 @@ export function dataRecipients(tier: GeminiTier): DataRecipient[] {
       sees: [
         "What you write in the Companion and in the memorial chat",
         "Photos, and pages of scanned documents, so they can be read or described",
+        "Voice memos and videos that Groq can't take (.mov files, files over 25 MB, or when Groq fails), so a transcript can be written. The copy sent is deleted from Google's file store right after",
         "Short pieces of the text saved with your memories, so they can be searched",
         "A few of your saved memories, only when you talk about remembering",
         "The titles of a few open tasks, only when you ask about practical matters",

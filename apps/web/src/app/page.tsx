@@ -35,7 +35,7 @@ export default function LandingPage() {
       </div>
 
       {/* Nav */}
-      <nav className="relative z-10 flex items-center justify-between px-8 py-6 border-b border-border/30">
+      <nav className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-6 border-b border-border/30">
         <div className="flex items-center gap-3">
           <CandleIcon className="w-8 h-8 text-candle-400 animate-flicker" />
           <span className="font-serif text-2xl gradient-text">GriefBridge</span>
@@ -69,7 +69,7 @@ export default function LandingPage() {
             <div className="text-8xl">🕯️</div>
           </motion.div>
 
-          <h1 className="font-serif text-5xl md:text-7xl font-bold mb-6 leading-tight">
+          <h1 className="font-serif text-4xl sm:text-5xl md:text-7xl font-bold mb-6 leading-tight">
             You don&apos;t have to{" "}
             <span className="gradient-text italic">navigate this alone.</span>
           </h1>
@@ -214,7 +214,7 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="relative z-10 border-t border-border/30 px-8 py-6 flex items-center justify-between text-sm text-muted-foreground">
+      <footer className="relative z-10 border-t border-border/30 px-4 sm:px-8 py-6 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
         <div className="flex items-center gap-2">
           <CandleIcon className="w-4 h-4 text-candle-400" />
           <span>GriefBridge — Built for Kiroween 2026</span>
