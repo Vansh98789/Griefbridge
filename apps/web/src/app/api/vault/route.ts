@@ -9,6 +9,11 @@ import {
 } from "@/lib/gemini";
 import { fetchProfile, profilePromptSection } from "@/lib/profile";
 import { fetchMemoryLines } from "@/lib/companion-context";
+import {
+  MEMORIAL_CRISIS_ADDENDUM,
+  suggestsSelfHarm,
+  URGENT_SUPPORT_NOTE,
+} from "@/lib/companion-rules";
 import { checkUsage } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
@@ -68,14 +73,21 @@ export async function POST(req: NextRequest) {
       model: getGeminiModel(),
       history: toGeminiHistory(turns),
       config: {
-        systemInstruction: MEMORIAL_SYSTEM_PROMPT + profilePromptSection(profile) + memoryContextStr,
+        systemInstruction:
+          MEMORIAL_SYSTEM_PROMPT +
+          profilePromptSection(profile) +
+          memoryContextStr +
+          (suggestsSelfHarm(lastUserMessage) ? MEMORIAL_CRISIS_ADDENDUM : ""),
         temperature: 0.75,
         maxOutputTokens: 800,
         safetySettings: CHAT_SAFETY_SETTINGS,
       },
     });
     const result = await chat.sendMessage({ message: lastUserMessage });
-    const content = (result.text ?? "").trim() || FALLBACK_REPLY;
+    const reply = (result.text ?? "").trim() || FALLBACK_REPLY;
+    // If their words suggest they may harm themselves, a gentle pointer to real support is added
+    // in code, whatever the AI wrote.
+    const content = suggestsSelfHarm(lastUserMessage) ? `${reply}\n\n${URGENT_SUPPORT_NOTE}` : reply;
 
     return NextResponse.json({ content });
   } catch (error) {

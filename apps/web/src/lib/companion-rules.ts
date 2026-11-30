@@ -79,3 +79,52 @@ export function applyRules(reply: Reply): Reply {
 
   return { content, emotionalContext: { ...reply.emotionalContext, mode } };
 }
+
+// ---------- crisis support ----------
+// The wording below is generic on purpose: it names no phone numbers, because the right ones depend
+// on where a person lives. Change the two notes here (and nowhere else) to adjust what is said.
+
+/** Language that suggests someone may be thinking about harming themselves. Checked in code, so it
+ * does not depend on the AI rating the message correctly. A false alarm only adds a kind note. */
+const SELF_HARM_TALK =
+  /\b(kill(ing)? myself|end(ing)? (my life|it all)|suicid\w*|want(ed)? to die|wanna die|(don'?t|do not|didn'?t) want to (be here|live|exist|go on)|no reason to (live|go on)|better off without me|hurt(ing)? myself|harm(ing)? myself|self[- ]?harm\w*|can'?t go on)\b/i;
+
+/** At or above this distress level, a gentle pointer to real support is added to the reply. */
+export const CRISIS_DISTRESS_AT = 9;
+
+/** Added when someone's words suggest they may harm themselves. */
+export const URGENT_SUPPORT_NOTE =
+  "If you're thinking about hurting yourself, or you don't feel safe right now, please reach out to someone you trust, or to a local crisis line or emergency services, right away. You deserve support, and you don't have to carry this alone.";
+
+/** Added when distress is very high but nothing suggests self-harm. */
+export const GENTLE_SUPPORT_NOTE =
+  "If this feels like too much right now, please consider reaching out to someone you trust, or a local support line. You don't have to carry it alone.";
+
+export function suggestsSelfHarm(text: string): boolean {
+  return SELF_HARM_TALK.test(text);
+}
+
+/** Which note, if any, a message and reply call for. */
+export function supportNoteFor(userText: string, distressLevel: number): string | null {
+  if (suggestsSelfHarm(userText)) return URGENT_SUPPORT_NOTE;
+  if (distressLevel >= CRISIS_DISTRESS_AT) return GENTLE_SUPPORT_NOTE;
+  return null;
+}
+
+/** Adds the right support note to a Companion reply, once. Never removes or changes what it said. */
+export function withSupportNote(reply: Reply, userText: string): Reply {
+  // Words that suggest self-harm count as the highest distress, whatever the AI rated.
+  const note = supportNoteFor(userText, reply.emotionalContext.distressLevel);
+  if (!note || reply.content.includes(note)) return reply;
+  const distressLevel = suggestsSelfHarm(userText)
+    ? Math.max(reply.emotionalContext.distressLevel, CRISIS_DISTRESS_AT)
+    : reply.emotionalContext.distressLevel;
+  return {
+    content: `${reply.content}\n\n${note}`,
+    emotionalContext: { ...reply.emotionalContext, distressLevel, mode: "support" },
+  };
+}
+
+/** Added to the memorial chat's instructions when someone's words suggest they may harm themselves. */
+export const MEMORIAL_CRISIS_ADDENDUM = `
+This person may be in real distress. Do not speak as the person they lost, and do not encourage them to join or be with that person. Stay warm and brief, tell them they matter, and gently encourage them to reach out to someone they trust right now.`;

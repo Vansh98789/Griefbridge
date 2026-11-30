@@ -6,6 +6,7 @@ import {
   CALM_FALLBACK,
   parseReply,
   talksAboutTasks,
+  withSupportNote,
 } from "@/lib/companion-rules";
 import { fetchProfile, profilePromptSection } from "@/lib/profile";
 import {
@@ -139,7 +140,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    return NextResponse.json(reply);
+    // At very high distress, or if their words suggest they may harm themselves, a gentle pointer
+    // to real support is added in code, whatever the AI wrote.
+    return NextResponse.json(withSupportNote(reply, lastMessage));
   } catch (error) {
     console.error("Chat API error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
