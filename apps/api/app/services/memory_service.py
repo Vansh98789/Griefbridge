@@ -1,72 +1,106 @@
 """
-Memory Service — Gemini version (free tier)
+Memory Service
+--------------
+- Embeddings, search and photo descriptions: Google Gemini (free tier)
+- Audio/video transcription: Groq Whisper (free tier)
 """
-import google.generativeai as genai
-from app.core.config import settings
+import math
+from typing import Optional
+from app.services.gemini_client import gemini_embed, gemini_generate, image_part
+from app.services.groq_client import groq_transcribe
 
-genai.configure(api_key=settings.GEMINI_API_KEY)
+# Formats Groq's Whisper accepts. Video files are sent as-is; Whisper reads their audio track.
+# (.mov is not accepted by Groq, so those memories are saved without a transcript.)
+TRANSCRIBABLE_EXTENSIONS = {".mp3", ".wav", ".m4a", ".ogg", ".mp4", ".webm"}
 
 
-async def generate_embedding(text: str) -> list[float]:
-    """Generate a text embedding using Gemini embedding model."""
+async def generate_embedding(text: str, task_type: str = "RETRIEVAL_DOCUMENT") -> list[float]:
+    """Embed text for semantic search. Returns [] on failure so the memory is still saved."""
     try:
-        result = genai.embed_content(
-            model="models/text-embedding-004",
-            content=text[:8000],
-            task_type="retrieval_document",
-        )
-        return result["embedding"]
+        return await gemini_embed(text, task_type)
     except Exception as e:
         print(f"Embedding error: {e}")
         return []
 
 
 async def transcribe_audio(file_path: str) -> str:
-    """
-    Gemini 1.5 Flash supports audio transcription via file upload.
-    For simplicity, we return a placeholder — full Whisper-equivalent
-    requires uploading the file to Gemini Files API.
+    """Transcribe an audio or video file with Groq's hosted Whisper model.
+
+    Returns an empty string on failure so the memory is still saved without a transcript.
     """
     try:
-        import google.generativeai as genai
-        audio_file = genai.upload_file(file_path)
-        model = genai.GenerativeModel("gemini-1.5-flash")
-        response = model.generate_content([
-            audio_file,
-            "Please transcribe this audio recording accurately."
-        ])
-        return response.text or ""
+        return await groq_transcribe(file_path)
     except Exception as e:
         print(f"Transcription error: {e}")
         return ""
 
 
-async def generate_memorial_profile(memories: list[dict]) -> str:
-    """Generate a brief style profile from memories."""
-    if not memories:
-        return "A person who was loved and remembered."
+def cosine_similarity(a: list[float], b: list[float]) -> float:
+    if not a or not b or len(a) != len(b):
+        return 0.0
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(y * y for y in b))
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+    return dot / (norm_a * norm_b)
 
-    memory_texts = [
-        m.get("content") or m.get("caption") or ""
-        for m in memories
-        if m.get("content") or m.get("caption")
+
+def rank_by_similarity(
+    query_embedding: list[float],
+    items: list[tuple[object, Optional[list[float]]]],
+    limit: int,
+) -> list[object]:
+    """Return up to `limit` items, most similar to the query first.
+
+    Items whose embedding is missing or of a different size (for example older memories
+    saved before the embedding model changed) are skipped. If nothing can be compared,
+    the first `limit` items are returned in their given order (newest first).
+    """
+    scored = [
+        (cosine_similarity(query_embedding, embedding or []), item)
+        for item, embedding in items
+        if embedding and len(embedding) == len(query_embedding)
     ]
+    if not scored:
+        return [item for item, _ in items[:limit]]
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return [item for _, item in scored[:limit]]
 
-    if not memory_texts:
-        return "A person who was loved and remembered."
 
-    combined = "\n".join(memory_texts[:20])
+PHOTO_MIME_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+}
+# Gemini accepts inline images up to roughly 20 MB per request; stay well under it.
+MAX_DESCRIBE_BYTES = 15 * 1024 * 1024
+DESCRIBE_PROMPT = (
+    "Describe this photo in one or two plain, warm sentences so it can be found later by "
+    "someone remembering a loved one: who or what is shown (people, places, objects), what is "
+    "happening, and the setting or occasion if clear. Describe only what is visible. Do not "
+    "guess names, ages or relationships. Return only the description."
+)
 
-    model = genai.GenerativeModel(
-        "gemini-1.5-flash",
-        generation_config=genai.GenerationConfig(temperature=0.6, max_output_tokens=300),
-    )
 
-    response = model.generate_content(
-        f"Based on these memories and captions about a person, write a brief profile "
-        f"(3-5 sentences) describing their personality, interests, values, and way of speaking. "
-        f"This will help an AI respond compassionately in their spirit to their loved ones.\n\n"
-        f"Memories:\n{combined}"
-    )
+async def describe_photo(content: bytes, ext: str) -> str:
+    """Write a short description of a photo so photo memories can be searched and discussed.
 
-    return response.text or "A person who was loved and remembered."
+    Returns an empty string if the photo is too large or the description fails; the photo is
+    still saved.
+    """
+    mime = PHOTO_MIME_TYPES.get(ext.lower())
+    if not mime or len(content) > MAX_DESCRIBE_BYTES:
+        return ""
+    try:
+        text = await gemini_generate(
+            [image_part(content, mime), DESCRIBE_PROMPT],
+            temperature=0.2,
+            max_output_tokens=300,
+        )
+        return text.strip()
+    except Exception as e:
+        print(f"Photo description error: {e}")
+        return ""

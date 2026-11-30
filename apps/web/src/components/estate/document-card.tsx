@@ -4,10 +4,12 @@ import { motion } from "framer-motion";
 import { FileText, CheckCircle, Loader2, AlertTriangle, Calendar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { DOCUMENT_TYPES } from "@griefbridge/shared";
+import { DeleteButton } from "@/components/shared/delete-button";
 import type { EstateDocument } from "@griefbridge/shared";
 
 interface DocumentCardProps {
   document: EstateDocument;
+  onDelete?: (id: string) => void | Promise<void>;
 }
 
 const priorityColors = {
@@ -17,7 +19,7 @@ const priorityColors = {
   low: "text-green-400 bg-green-500/10",
 };
 
-export function DocumentCard({ document: doc }: DocumentCardProps) {
+export function DocumentCard({ document: doc, onDelete }: DocumentCardProps) {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.97 }}
@@ -87,6 +89,12 @@ export function DocumentCard({ document: doc }: DocumentCardProps) {
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="w-3 h-3 animate-spin" />
           Analyzing document with AI…
+        </div>
+      )}
+
+      {onDelete && (
+        <div className="flex justify-end mt-4">
+          <DeleteButton label="this document" onConfirm={() => onDelete(doc.id)} />
         </div>
       )}
     </motion.div>

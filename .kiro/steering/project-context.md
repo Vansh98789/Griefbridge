@@ -21,8 +21,11 @@ Built for Kiroween 2026 Hackathon — Category: **Frankenstein** (stitching grie
 ## Tech Stack
 
 - **Frontend**: Next.js 14, TypeScript, Tailwind CSS, Framer Motion, shadcn/ui components
-- **Backend**: FastAPI (Python), SQLAlchemy async, PostgreSQL + pgvector
-- **AI**: OpenAI GPT-4o (chat, extraction, vision), Whisper (transcription), text-embedding-3-small
+- **Backend**: FastAPI (Python 3.11-3.13), SQLAlchemy async, PostgreSQL, Alembic migrations, pytest
+- **AI**: free tiers only; do not add OpenAI or other paid APIs.
+  - Google Gemini: companion chat, memorial chat, scanned-document OCR, embeddings
+  - Groq: audio transcription (Whisper) and document extraction (JSON mode)
+  - Model names live in env vars (`GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL`, `GROQ_CHAT_MODEL`, `GROQ_WHISPER_MODEL`); never hardcode them
 - **Auth**: Clerk
 - **Monorepo**: Turborepo + pnpm workspaces
 - **Package manager**: pnpm (always use pnpm, never npm or yarn)
@@ -54,7 +57,11 @@ The companion agent MUST:
 ## Important Files
 
 - Shared types: `packages/shared/src/types.ts`
-- Shared constants (DEFAULT_TASKS): `packages/shared/src/constants.ts`
+- Shared constants (timelines, categories, document types): `packages/shared/src/constants.ts`
+- Default estate checklist (the only copy): `apps/api/app/services/task_service.py`
+- Database migrations: `apps/api/migrations/versions/` (run `python -m alembic upgrade head`)
+- Backend tests: `apps/api/tests/` (run `python -m pytest` from `apps/api`)
+- Gemini helper for the web routes: `apps/web/src/lib/gemini.ts`
 - Next.js API routes: `apps/web/src/app/api/`
 - FastAPI backend: `apps/api/app/`
 - Document processor (core AI pipeline): `apps/api/app/services/document_processor.py`

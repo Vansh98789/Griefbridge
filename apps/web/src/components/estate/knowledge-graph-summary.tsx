@@ -16,13 +16,29 @@ export function KnowledgeGraphSummary({ documents }: KnowledgeGraphSummaryProps)
   const allValues = processed.flatMap((d) => d.extractedData?.monetaryValues ?? []);
   const allActionItems = processed.flatMap((d) => d.extractedData?.actionItems ?? []);
 
-  const totalAssets = allValues
-    .filter((v) => v.type === "asset" || v.type === "account" || v.type === "insurance")
-    .reduce((sum, v) => sum + v.amount, 0);
+  // Only add amounts that share a currency. Use the most common currency for the totals and
+  // say so if some amounts in other currencies were left out.
+  const amountOf = (value: { amount: unknown }) => {
+    const n = Number(value.amount);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  };
+  const currencyCounts = new Map<string, number>();
+  for (const v of allValues) {
+    const currency = v.currency || "USD";
+    currencyCounts.set(currency, (currencyCounts.get(currency) ?? 0) + 1);
+  }
+  const mainCurrency =
+    [...currencyCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "USD";
+  const inMainCurrency = allValues.filter((v) => (v.currency || "USD") === mainCurrency);
+  const leftOutCount = allValues.length - inMainCurrency.length;
 
-  const totalLiabilities = allValues
+  const totalAssets = inMainCurrency
+    .filter((v) => v.type === "asset" || v.type === "account" || v.type === "insurance")
+    .reduce((sum, v) => sum + amountOf(v), 0);
+
+  const totalLiabilities = inMainCurrency
     .filter((v) => v.type === "liability")
-    .reduce((sum, v) => sum + v.amount, 0);
+    .reduce((sum, v) => sum + amountOf(v), 0);
 
   const criticalTasks = allActionItems.filter((t) => t.priority === "critical");
 
@@ -43,14 +59,14 @@ export function KnowledgeGraphSummary({ documents }: KnowledgeGraphSummaryProps)
           <DollarSign className="w-5 h-5 text-green-400 mx-auto mb-1" />
           <p className="text-xs text-muted-foreground">Total Assets</p>
           <p className="text-lg font-semibold text-green-400 mt-1">
-            {totalAssets > 0 ? formatCurrency(totalAssets) : "—"}
+            {totalAssets > 0 ? formatCurrency(totalAssets, mainCurrency) : "—"}
           </p>
         </div>
         <div className="bg-muted/30 rounded-xl p-4 text-center">
           <DollarSign className="w-5 h-5 text-red-400 mx-auto mb-1" />
           <p className="text-xs text-muted-foreground">Liabilities</p>
           <p className="text-lg font-semibold text-red-400 mt-1">
-            {totalLiabilities > 0 ? formatCurrency(totalLiabilities) : "—"}
+            {totalLiabilities > 0 ? formatCurrency(totalLiabilities, mainCurrency) : "—"}
           </p>
         </div>
         <div className="bg-muted/30 rounded-xl p-4 text-center">
@@ -62,12 +78,20 @@ export function KnowledgeGraphSummary({ documents }: KnowledgeGraphSummaryProps)
         </div>
         <div className="bg-muted/30 rounded-xl p-4 text-center">
           <Building className="w-5 h-5 text-candle-400 mx-auto mb-1" />
-          <p className="text-xs text-muted-foreground">Critical Tasks</p>
+          <p className="text-xs text-muted-foreground">Critical Items</p>
           <p className="text-lg font-semibold text-candle-400 mt-1">
             {criticalTasks.length}
           </p>
         </div>
       </div>
+
+      <p className="text-[11px] text-muted-foreground/70 mb-4">
+        These figures were read from your documents by AI. Please check them against the originals.
+        {leftOutCount > 0 &&
+          ` ${leftOutCount} amount${leftOutCount === 1 ? "" : "s"} in other currencies ${
+            leftOutCount === 1 ? "is" : "are"
+          } not included in the totals.`}
+      </p>
 
       {allEntities.length > 0 && (
         <div>

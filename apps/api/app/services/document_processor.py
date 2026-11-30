@@ -1,23 +1,44 @@
 """
 Document Processor Service
 --------------------------
-Extracts text from PDFs and images, then uses Gemini 1.5 Flash (free) to:
+Extracts text from PDFs (pypdf), Word .docx files (zip + XML), and scanned
+images or scanned PDFs (Gemini vision), then uses Groq (free tier, JSON mode) to:
 1. Classify the document type
 2. Extract key entities, dates, monetary values
 3. Generate prioritized action items
 4. Flag anomalies (expiring policies, missing documents, etc.)
 """
 
+import asyncio
 import json
 import os
-import base64
-import tempfile
+import logging
+import zipfile
+import xml.etree.ElementTree as ET
 from datetime import date
-import google.generativeai as genai
 from pypdf import PdfReader
-from app.core.config import settings
+from app.services.extraction_schema import normalize_extracted_data
+from app.services.gemini_client import gemini_generate, image_part
+from app.services.groq_client import groq_json_completion
 
-genai.configure(api_key=settings.GEMINI_API_KEY)
+logger = logging.getLogger(__name__)
+
+IMAGE_MIME_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+
+OCR_PROMPT = (
+    "Please extract all text from this document. "
+    "Return only the extracted text, preserving formatting."
+)
+# A PDF with less text than this is treated as a scan and read with Gemini vision.
+MIN_PDF_TEXT_CHARS = 50
+# Refuse to unpack a .docx whose main XML part expands beyond this (zip-bomb guard).
+MAX_DOCX_XML_BYTES = 30 * 1024 * 1024
+WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 EXTRACTION_PROMPT = """You are an estate intelligence AI for GriefBridge — a platform that helps people navigate the death of a loved one.
 
@@ -80,40 +101,78 @@ Document text:
 {document_text}"""
 
 
+def _read_pdf_text(file_path: str) -> str:
+    reader = PdfReader(file_path)
+    text_parts = []
+    for page in reader.pages:
+        text = page.extract_text()
+        if text:
+            text_parts.append(text)
+    return "\n\n".join(text_parts)
+
+
+def _read_docx_text(file_path: str) -> str:
+    """Read paragraph text from a .docx (a zip archive containing word/document.xml)."""
+    with zipfile.ZipFile(file_path) as archive:
+        info = archive.getinfo("word/document.xml")
+        if info.file_size > MAX_DOCX_XML_BYTES:
+            raise ValueError("This Word document is too large to read.")
+        with archive.open(info) as xml_file:
+            root = ET.parse(xml_file).getroot()
+
+    paragraphs = []
+    for paragraph in root.iter(f"{WORD_NS}p"):
+        parts = []
+        for node in paragraph.iter():
+            if node.tag == f"{WORD_NS}t" and node.text:
+                parts.append(node.text)
+            elif node.tag == f"{WORD_NS}tab":
+                parts.append("\t")
+        line = "".join(parts).strip()
+        if line:
+            paragraphs.append(line)
+    return "\n".join(paragraphs)
+
+
 async def extract_text_from_pdf(file_path: str) -> str:
-    """Extract all text from a PDF file."""
+    """Extract text from a PDF. Scanned PDFs (no text layer) are read with Gemini vision."""
     try:
-        reader = PdfReader(file_path)
-        text_parts = []
-        for page in reader.pages:
-            text = page.extract_text()
-            if text:
-                text_parts.append(text)
-        return "\n\n".join(text_parts)
+        text = await asyncio.to_thread(_read_pdf_text, file_path)
     except Exception as e:
-        return f"[Error extracting PDF text: {e}]"
+        raise ValueError(f"Could not read this PDF: {e}") from e
+
+    if len(text.strip()) >= MIN_PDF_TEXT_CHARS:
+        return text
+
+    # Likely a scanned PDF: let Gemini read the pages.
+    with open(file_path, "rb") as f:
+        pdf_bytes = f.read()
+    return await gemini_generate(
+        [image_part(pdf_bytes, "application/pdf"), OCR_PROMPT],
+        max_output_tokens=8192,
+    )
+
+
+async def extract_text_from_docx(file_path: str) -> str:
+    """Extract text from a Word (.docx) file."""
+    try:
+        return await asyncio.to_thread(_read_docx_text, file_path)
+    except (zipfile.BadZipFile, KeyError, ET.ParseError) as e:
+        raise ValueError("Could not read this Word document. Is it a valid .docx file?") from e
 
 
 async def extract_text_from_image(file_path: str) -> str:
-    """Use Gemini Vision to extract text from an image document."""
-    try:
-        with open(file_path, "rb") as f:
-            image_bytes = f.read()
+    """Use Gemini vision to extract text from an image document."""
+    with open(file_path, "rb") as f:
+        image_bytes = f.read()
 
-        ext = os.path.splitext(file_path)[1].lower()
-        mime = "image/jpeg" if ext in [".jpg", ".jpeg"] else "image/png"
+    ext = os.path.splitext(file_path)[1].lower()
+    mime = IMAGE_MIME_TYPES.get(ext, "image/png")
 
-        model = genai.GenerativeModel("gemini-1.5-flash")
-        response = model.generate_content([
-            {
-                "mime_type": mime,
-                "data": base64.b64encode(image_bytes).decode("utf-8"),
-            },
-            "Please extract all text from this document image. Return only the extracted text, preserving formatting.",
-        ])
-        return response.text or ""
-    except Exception as e:
-        return f"[Error extracting image text: {e}]"
+    return await gemini_generate(
+        [image_part(image_bytes, mime), OCR_PROMPT],
+        max_output_tokens=8192,
+    )
 
 
 async def process_document(file_path: str, file_name: str) -> dict:
@@ -125,35 +184,28 @@ async def process_document(file_path: str, file_name: str) -> dict:
     ext = os.path.splitext(file_name)[1].lower()
     if ext == ".pdf":
         raw_text = await extract_text_from_pdf(file_path)
-    elif ext in [".png", ".jpg", ".jpeg", ".webp"]:
+    elif ext == ".docx":
+        raw_text = await extract_text_from_docx(file_path)
+    elif ext in IMAGE_MIME_TYPES:
         raw_text = await extract_text_from_image(file_path)
     else:
-        raw_text = await extract_text_from_pdf(file_path)
+        raise ValueError(f"File type {ext} is not supported.")
 
-    if not raw_text or len(raw_text) < 50:
+    if not raw_text or len(raw_text.strip()) < 50:
         raw_text = f"[Document: {file_name}] Could not extract sufficient text."
 
-    # Truncate to stay within Gemini context limits
+    # Truncate to stay within the model's context and Groq's free-tier token limits
     if len(raw_text) > 15000:
         raw_text = raw_text[:15000] + "\n[... document truncated ...]"
 
-    # Step 2: AI extraction with Gemini
+    # Step 2: AI extraction with Groq (errors such as a missing key or rate limit propagate
+    # so the upload endpoint reports them instead of silently storing an empty result)
     prompt = EXTRACTION_PROMPT.format(
         today=date.today().isoformat(),
         document_text=raw_text,
     )
 
-    model = genai.GenerativeModel(
-        "gemini-1.5-flash",
-        generation_config=genai.GenerationConfig(
-            temperature=0.1,
-            max_output_tokens=2000,
-            response_mime_type="application/json",
-        ),
-    )
-
-    response = model.generate_content(prompt)
-    raw_json = response.text or "{}"
+    raw_json = await groq_json_completion(prompt, max_tokens=4096, temperature=0.1)
 
     # Strip accidental markdown fences
     raw_json = raw_json.replace("```json", "").replace("```", "").strip()
@@ -161,6 +213,7 @@ async def process_document(file_path: str, file_name: str) -> dict:
     try:
         extracted = json.loads(raw_json)
     except json.JSONDecodeError:
+        logger.warning("Extraction for %s returned invalid JSON: %.300s", file_name, raw_json)
         extracted = {
             "documentType": "other",
             "summary": f"Document '{file_name}' was uploaded but could not be fully parsed.",
@@ -170,6 +223,11 @@ async def process_document(file_path: str, file_name: str) -> dict:
             "actionItems": [],
             "anomalies": [],
         }
+
+    # Clean the AI output so the frontend always gets valid values
+    extracted = normalize_extracted_data(extracted)
+    if not extracted["summary"]:
+        extracted["summary"] = f"Document '{file_name}' was uploaded but could not be fully summarized."
 
     return {
         "extracted_data": extracted,

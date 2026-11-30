@@ -8,7 +8,7 @@
       "matcher": "\\.(ts|tsx)$",
       "action": {
         "type": "command",
-        "command": "cd \"C:\\Users\\Vansh Maheshwari\\Desktop\\kiroween\\griefbridge\" && pnpm lint 2>&1 | tail -20"
+        "command": "pnpm --pm-on-fail=ignore run lint"
       }
     }
   ]

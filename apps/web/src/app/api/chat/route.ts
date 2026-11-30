@@ -1,17 +1,18 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from "@google/generative-ai";
-import type { EmotionalContext } from "@griefbridge/shared";
+import { applyRules, breaksSupportRule, CALM_FALLBACK, parseReply } from "@/lib/companion-rules";
+import {
+  CHAT_SAFETY_SETTINGS,
+  getGemini,
+  getGeminiModel,
+  parseTurns,
+  toGeminiHistory,
+  type ChatTurn,
+} from "@/lib/gemini";
 
 export const dynamic = "force-dynamic";
 
-let _genAI: GoogleGenerativeAI | null = null;
-function getGenAI() {
-  if (!_genAI) _genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-  return _genAI;
-}
-
-const SYSTEM_PROMPT = `You are the GriefBridge Companion — an AI grief support agent embedded in a platform that helps people navigate loss.
+const SYSTEM_PROMPT = `You are the GriefBridge Companion â€” an AI grief support agent embedded in a platform that helps people navigate loss.
 
 Your core purpose:
 - Provide compassionate, emotionally intelligent support to someone who has lost a loved one
@@ -22,8 +23,8 @@ Your core purpose:
 
 Tone guidelines:
 - Warm, unhurried, and present
-- Speak in plain, honest language — no clinical jargon
-- When someone is in acute distress (crying, overwhelmed, in shock): stay in support mode — don't mention tasks
+- Speak in plain, honest language â€” no clinical jargon
+- When someone is in acute distress (crying, overwhelmed, in shock): stay in support mode â€” don't mention tasks
 - When someone seems more stable and asks practical questions: gently shift to task-assist mode
 - Always validate feelings before offering solutions
 
@@ -32,6 +33,11 @@ After every user message, internally assess:
 - Distress level (0-10)
 - Primary emotion: one of grief, anger, overwhelmed, calm, hopeful, neutral
 - Current mode: one of support, task, memory
+
+Mode rules:
+- Distress above 6: support mode only. Do NOT mention tasks, deadlines, paperwork, or legal or financial items. 2-4 short sentences.
+- Distress 3 to 6: acknowledge feelings first, then at most one gentle practical step if they seem ready.
+- Distress below 3 and they ask a practical question: task mode is fine. One step at a time.
 
 IMPORTANT: You MUST respond ONLY with a valid JSON object. No markdown, no code fences, no extra text.
 The JSON must have exactly this structure:
@@ -44,6 +50,27 @@ The JSON must have exactly this structure:
   }
 }`;
 
+/** Added when a reply broke the support-mode rule and has to be written again. */
+const SUPPORT_ONLY_ADDENDUM = `
+
+RIGHT NOW the person is in acute distress. Reply in support mode only: 2-4 gentle sentences that stay with their feelings. Do NOT mention tasks, deadlines, paperwork, forms, insurance, taxes, legal or financial matters, or any next steps. Set distressLevel above 6 and mode to "support".`;
+
+async function askModel(turns: ChatTurn[], systemInstruction: string): Promise<string> {
+  const chat = getGemini().chats.create({
+    model: getGeminiModel(),
+    history: toGeminiHistory(turns),
+    config: {
+      systemInstruction,
+      temperature: 0.7,
+      maxOutputTokens: 1024,
+      responseMimeType: "application/json",
+      safetySettings: CHAT_SAFETY_SETTINGS,
+    },
+  });
+  const result = await chat.sendMessage({ message: turns[turns.length - 1].content });
+  return result.text ?? "";
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { userId } = await auth();
@@ -51,48 +78,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { messages } = await req.json();
-
-    const model = getGenAI().getGenerativeModel({
-      model: "gemini-1.5-flash",
-      systemInstruction: SYSTEM_PROMPT,
-      safetySettings: [
-        { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
-        { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE },
-      ],
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 600,
-        responseMimeType: "application/json",
-      },
-    });
-
-    // Convert messages to Gemini format
-    const history = messages.slice(0, -1).map((m: { role: string; content: string }) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
-    }));
-
-    const lastMessage = messages[messages.length - 1];
-    const chat = model.startChat({ history });
-    const result = await chat.sendMessage(lastMessage.content);
-    const rawText = result.response.text();
-
-    let parsed: { content: string; emotionalContext: EmotionalContext };
-    try {
-      // Strip any accidental markdown code fences
-      const cleaned = rawText.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-      parsed = JSON.parse(cleaned);
-    } catch {
-      parsed = {
-        content: "I'm here with you. Take your time — there's no rush here.",
-        emotionalContext: { detectedEmotion: "calm", distressLevel: 0, mode: "support" },
-      };
+    const body = await req.json().catch(() => null);
+    const turns = parseTurns(body?.messages);
+    if (!turns) {
+      return NextResponse.json({ error: "Invalid messages" }, { status: 400 });
     }
 
-    return NextResponse.json(parsed);
+    let reply = applyRules(parseReply(await askModel(turns, SYSTEM_PROMPT)));
+
+    // In acute distress the reply must not talk about tasks. Ask once more, then fall back.
+    if (breaksSupportRule(reply)) {
+      reply = applyRules(parseReply(await askModel(turns, SYSTEM_PROMPT + SUPPORT_ONLY_ADDENDUM)));
+      if (breaksSupportRule(reply)) {
+        reply = { ...reply, content: CALM_FALLBACK };
+      }
+    }
+
+    return NextResponse.json(reply);
   } catch (error) {
     console.error("Chat API error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

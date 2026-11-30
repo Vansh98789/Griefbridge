@@ -1,20 +1,77 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDropzone } from "react-dropzone";
 import { Upload, Image as ImageIcon, Mic, Video, MessageCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MemoryGrid } from "@/components/vault/memory-grid";
 import { MemorialChat } from "@/components/vault/memorial-chat";
+import { useApi, readApiError } from "@/lib/use-api";
 import type { MemoryItem } from "@griefbridge/shared";
 
 export const dynamic = "force-dynamic";
 
 export default function VaultPage() {
+  const api = useApi();
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [notices, setNotices] = useState<string[]>([]);
   const [showChat, setShowChat] = useState(false);
+
+  const deleteMemory = async (id: string) => {
+    try {
+      const response = await api(`/api/vault/memories/${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error(await readApiError(response));
+      setMemories((prev) => prev.filter((m) => m.id !== id));
+    } catch (err) {
+      console.error("Failed to delete memory:", err);
+      setUploadError(err instanceof Error ? err.message : "Couldn't remove that memory.");
+    }
+  };
+
+  // Throws on failure so the caption editor stays open and the text isn't lost.
+  const saveCaption = async (id: string, caption: string) => {
+    try {
+      const response = await api(`/api/vault/memories/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caption }),
+      });
+      if (!response.ok) throw new Error(await readApiError(response));
+      const data = await response.json();
+      setMemories((prev) => prev.map((m) => (m.id === id ? { ...m, ...data.memory } : m)));
+    } catch (err) {
+      console.error("Failed to save note:", err);
+      setUploadError(err instanceof Error ? err.message : "Couldn't save that note.");
+      throw err;
+    }
+  };
+
+  // Load previously saved memories when the page opens
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await api("/api/vault/memories");
+        if (!response.ok) throw new Error(await readApiError(response));
+        const data = await response.json();
+        // The API returns newest first; show oldest first like freshly uploaded ones
+        if (!cancelled) setMemories([...(data.memories as MemoryItem[])].reverse());
+      } catch (err) {
+        console.error("Failed to load memories:", err);
+        if (!cancelled) {
+          setUploadError(
+            err instanceof Error ? err.message : "Could not load your saved memories."
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept: {
@@ -24,22 +81,32 @@ export default function VaultPage() {
     },
     onDrop: async (acceptedFiles) => {
       setUploading(true);
+      setUploadError(null);
+      setNotices([]);
       for (const file of acceptedFiles) {
         try {
           const formData = new FormData();
           formData.append("file", file);
 
-          const response = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/api/vault/upload`,
-            { method: "POST", body: formData }
-          );
+          const response = await api("/api/vault/upload", {
+            method: "POST",
+            body: formData,
+          });
 
           if (response.ok) {
             const data = await response.json();
             setMemories((prev) => [...prev, data.memory]);
+            if (Array.isArray(data.notices) && data.notices.length) {
+              setNotices((prev) => [...prev, ...data.notices.map((n: string) => `${file.name}: ${n}`)]);
+            }
+          } else {
+            setUploadError(`${file.name}: ${await readApiError(response)}`);
           }
         } catch (err) {
           console.error("Upload failed:", err);
+          setUploadError(
+            `${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`
+          );
         }
       }
       setUploading(false);
@@ -145,6 +212,16 @@ export default function VaultPage() {
             </div>
           )}
         </div>
+        {uploadError && (
+          <p role="alert" className="mt-3 text-sm text-red-300">
+            {uploadError}
+          </p>
+        )}
+        {notices.map((notice) => (
+          <p key={notice} className="mt-2 text-sm text-candle-300">
+            {notice}
+          </p>
+        ))}
       </motion.div>
 
       {/* Memory grid */}
@@ -163,7 +240,7 @@ export default function VaultPage() {
           </p>
         </motion.div>
       ) : (
-        <MemoryGrid memories={memories} />
+        <MemoryGrid memories={memories} onDelete={deleteMemory} onCaptionSave={saveCaption} />
       )}
 
       {/* Memorial chat modal */}
