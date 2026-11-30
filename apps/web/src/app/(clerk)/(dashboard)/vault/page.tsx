@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/button";
 import { MemoryGrid } from "@/components/vault/memory-grid";
 import { MemorialChat } from "@/components/vault/memorial-chat";
 import { useApi, readApiError } from "@/lib/use-api";
+import { useProfile } from "@/lib/use-profile";
 import type { MemoryItem } from "@griefbridge/shared";
 
 export const dynamic = "force-dynamic";
 
 export default function VaultPage() {
   const api = useApi();
+  const { profile } = useProfile();
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -248,6 +250,7 @@ export default function VaultPage() {
         {showChat && (
           <MemorialChat
             memories={memories}
+            lovedOneName={profile?.lovedOneName}
             onClose={() => setShowChat(false)}
           />
         )}

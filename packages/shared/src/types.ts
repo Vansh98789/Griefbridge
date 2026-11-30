@@ -12,16 +12,21 @@ export interface User {
   onboardingCompleted: boolean;
 }
 
-export interface GriefProfile {
-  id: string;
-  userId: string;
-  deceasedName: string;
-  deceasedRelationship: string;
-  dateOfPassing: string;
-  griefStage: GriefStage;
-  emotionalScore: number; // 0-10, updated by AI after each session
-  createdAt: string;
-  updatedAt: string;
+/** Who the user lost. Every field is optional: nobody has to share anything. */
+export type Relationship =
+  | "parent"
+  | "spouse"
+  | "child"
+  | "sibling"
+  | "grandparent"
+  | "friend"
+  | "other";
+
+export interface Profile {
+  lovedOneName: string | null;
+  relationship: Relationship | null;
+  /** ISO date, e.g. "2026-10-02". */
+  dateOfPassing: string | null;
 }
 
 export type GriefStage =

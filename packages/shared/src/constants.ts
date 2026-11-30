@@ -26,6 +26,17 @@ export const DOCUMENT_TYPES = {
   other: "Other Document",
 } as const;
 
+/** How the user relates to the person they lost, as shown in onboarding. */
+export const RELATIONSHIPS = {
+  parent: "Parent",
+  spouse: "Spouse / Partner",
+  child: "Child",
+  sibling: "Sibling",
+  grandparent: "Grandparent",
+  friend: "Friend",
+  other: "Other",
+} as const;
+
 export const TASK_CATEGORIES = {
   financial: "Financial",
   legal: "Legal",
