@@ -6,9 +6,9 @@ GriefBridge is an AI-powered platform that helps people navigate the death of a 
 
 This spec covers the three core panels and their AI integrations.
 
-**Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. The "Handle It For Me" section (REQ-060 to REQ-068) is a proposed feature and is not built.
+**Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-089 (profile, deadlines, notifications, dashboard and the "Handle It For Me" letter drafter) are implemented in code on the same terms.
 
-Features still to build: letter drafter (REQ-060 to REQ-068), estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates), playing back voice memos and videos with a photo viewer, a settings page with data export and delete, and the companion extras listed below.
+Features still to build: estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates), playing back voice memos and videos with a photo viewer, a settings page with data export and delete, and the companion extras listed below.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -87,13 +87,14 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 
 Turns a task from "something to do" into a ready-to-send draft. Uses data already extracted from uploaded documents; no new paid APIs.
 
-- [ ] REQ-060: Each task that involves contacting an institution (bank, insurer, utility, subscription, government office) shall show a "Handle it for me" action
+- [ ] REQ-060: Each task that involves contacting an institution (bank, insurer, utility, subscription, government office) shall show a "Handle it for me" action. In code this is the task categories financial, insurance, government, subscriptions, social_media and legal (the server reports it as `canDraft`)
 - [ ] REQ-061: The action shall generate a draft letter or email using the task, its legalContext, and the entities, account/policy numbers, and dates extracted from the related document
-- [ ] REQ-062: The draft shall use only facts found in the user's uploaded documents; any missing fact shall appear as a clearly marked placeholder (e.g. [ACCOUNT NUMBER]) and never be invented
-- [ ] REQ-063: Each draft shall list its sources (document name and the fact used) so the user can verify them
-- [ ] REQ-064: The user shall be able to edit the draft, copy it, download it as a PDF, and open it as a pre-filled email (mailto)
+- [ ] REQ-062: The draft shall use only facts found in the user's uploaded documents (and the task itself); any missing fact shall appear as a clearly marked placeholder (e.g. [ACCOUNT NUMBER]) and never be invented. The server enforces this: any long number or money amount in the AI's text that is not in the facts it was given is replaced with [CHECK THIS NUMBER] (amounts are compared as numbers, so "$250,000" matches "250,000.00"), and the user is told how many were marked
+- [ ] REQ-069: The loved one's name and the date they passed are never sent to the AI. The AI writes [LOVED ONE'S NAME] and [DATE OF PASSING], and the server fills them in afterwards from the user's profile. If the user has not shared them, they stay as placeholders. The user may also pick a different document to take details from
+- [ ] REQ-063: Each draft shall list its sources (document name and the fact used) so the user can verify them. The AI cites numbered facts, and only facts that were really supplied are shown; profile details are listed as coming from "Your profile"
+- [ ] REQ-064: The user shall be able to edit the draft, copy it, save it as a PDF, and open it as a pre-filled email (mailto). "Save as PDF" opens the browser's print window, where "Save as PDF" is a choice; this needs no extra library and works for every language. The email link names no recipient, and the page warns when a letter is long enough that an email program may cut the link off
 - [ ] REQ-065: Drafts shall use warm, plain language and the guidelines in `steering/ai-tone-guidelines.md`; no clinical wording
-- [ ] REQ-066: Drafts shall be saved per task and scoped by user_id; regenerating shall replace the previous draft only after user confirmation
+- [ ] REQ-066: Drafts shall be saved per task and scoped by user_id; regenerating shall replace the previous draft only after user confirmation (the server refuses with 409 unless `replace` is true, and a failed replacement keeps the old draft). A draft can be deleted, and deleting a document also deletes the drafts of its tasks
 - [ ] REQ-067: Generation shall use Groq (`GROQ_CHAT_MODEL`) and go through a backend route; errors shall be shown in human language
 - [ ] REQ-068: The user shall be able to mark the task complete directly after sending a draft
 
