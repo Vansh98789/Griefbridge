@@ -91,6 +91,12 @@ The loved one's name and date of passing are never sent to the AI; they are fill
 Tasks with no `document_id` are the default checklist (created once per user); tasks with a
 `document_id` came from an uploaded document.
 
+Fair use: `app/services/usage_service.py` holds the per-person limits (`LIMITS`) and counts recent
+rows in `usage_events`. Put `dependencies=[Depends(limit_usage("kind"))]` (`app/core/usage.py`) on
+any route that calls an AI service; it answers 429 with `Retry-After` before the AI is called. The
+web chat routes call Gemini directly, so they count each message with `POST /api/usage/consume`
+through `apps/web/src/lib/usage.ts`, which fails open if the API cannot be reached. Messages for
+a reached limit must stay calm and never blame the person.
 Schema changes go through Alembic (`apps/api/migrations`). The app's startup `create_all` only
 creates missing tables and never alters existing ones, so it cannot apply a column change; write
 a migration instead. The first migration only creates tables that are missing, so it is safe on a

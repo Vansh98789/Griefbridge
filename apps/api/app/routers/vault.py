@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.auth import get_current_user_id
 from app.core.database import get_db
+from app.core.usage import limit_usage
 from app.core.config import settings
 from app.models.memory import MemoryItem
 from app.services import storage_service
@@ -76,7 +77,7 @@ async def _get_own_memory(db: AsyncSession, user_id: str, memory_id: str) -> Mem
     return memory
 
 
-@router.post("/upload")
+@router.post("/upload", dependencies=[Depends(limit_usage("vault_upload"))])
 async def upload_memory(
     file: UploadFile = File(...),
     caption: str = "",
@@ -189,7 +190,7 @@ async def get_memories(
     return {"memories": [_memory_to_dict(m) for m in memories]}
 
 
-@router.patch("/memories/{memory_id}")
+@router.patch("/memories/{memory_id}", dependencies=[Depends(limit_usage("caption_edit"))])
 async def update_memory(
     memory_id: str,
     body: MemoryUpdate,
@@ -225,7 +226,7 @@ async def delete_memory(
     return {"success": True}
 
 
-@router.post("/search")
+@router.post("/search", dependencies=[Depends(limit_usage("vault_search"))])
 async def search_memories(
     body: SearchRequest,
     user_id: str = Depends(get_current_user_id),

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { Download, Settings as SettingsIcon, ShieldCheck, Trash2 } from "lucide-react";
+import { Download, Gauge, Settings as SettingsIcon, ShieldCheck, Trash2 } from "lucide-react";
+import type { UsageResponse } from "@griefbridge/shared";
 import { Button } from "@/components/ui/button";
 import { readApiError, useApi } from "@/lib/use-api";
 import { useProfile } from "@/lib/use-profile";
@@ -35,6 +36,26 @@ export default function SettingsPage() {
   const api = useApi();
   const { profile, loaded } = useProfile();
   const tier = geminiTier(process.env.NEXT_PUBLIC_GEMINI_TIER);
+
+  const [usage, setUsage] = useState<UsageResponse | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await api("/api/usage");
+        if (!response.ok) throw new Error(await readApiError(response));
+        const data: UsageResponse = await response.json();
+        if (!cancelled) setUsage(data);
+      } catch (err) {
+        // The numbers are a courtesy; the page works without them.
+        console.error("Failed to load usage:", err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
 
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
@@ -163,6 +184,31 @@ export default function SettingsPage() {
           <p className="text-xs text-muted-foreground leading-relaxed">{SHARED_ON_PURPOSE}</p>
         </div>
       </section>
+
+      {/* Fair use */}
+      {usage?.enabled && (
+        <section className="glass-card rounded-2xl p-6">
+          <h2 className="font-serif text-lg font-semibold mb-1 flex items-center gap-2">
+            <Gauge className="w-5 h-5 text-candle-400" />
+            Fair use
+          </h2>
+          <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
+            GriefBridge runs on shared services, so each day has a generous allowance. Most people
+            never come close, and it renews on its own. Here is what you have used in the last 24
+            hours.
+          </p>
+          <ul className="space-y-1.5">
+            {usage.usage.map((row) => (
+              <li key={row.kind} className="text-xs text-muted-foreground flex justify-between gap-4">
+                <span className="capitalize">{row.label}</span>
+                <span>
+                  {row.usedToday} of {row.perDay}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* A copy of everything */}
       <section className="glass-card rounded-2xl p-6">

@@ -20,6 +20,7 @@ from app.models.estate import ActionItem, EstateDocument
 from app.models.memory import MemoryItem
 from app.models.notification import NotificationDismissal
 from app.models.profile import UserProfile
+from app.models.usage import UsageEvent
 from app.services import storage_service
 from app.services.task_service import action_item_to_dict
 
@@ -142,6 +143,8 @@ async def delete_user_data(db: AsyncSession, user_id: str) -> dict[str, int]:
     ):
         result = await db.execute(delete(model).where(model.user_id == user_id))
         removed[label] = result.rowcount or 0
+    # Fair-use counters are not the person's content, so they are cleared without being reported.
+    await db.execute(delete(UsageEvent).where(UsageEvent.user_id == user_id))
     await db.commit()
 
     removed["files"] = len(stored_keys)

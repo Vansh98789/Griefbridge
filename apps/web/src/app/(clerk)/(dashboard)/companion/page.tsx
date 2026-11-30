@@ -63,6 +63,24 @@ export default function CompanionPage() {
         }),
       });
 
+      if (response.status === 429) {
+        // A fair-use limit was reached. The message is already calm and says when it lifts.
+        const limited = await response.json().catch(() => null);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content:
+              typeof limited?.message === "string"
+                ? limited.message
+                : "Let's take a short pause. Please try again in a little while. I'm still here.",
+            timestamp: new Date().toISOString(),
+            emotionalContext: { detectedEmotion: "calm", distressLevel: 0, mode: "support" },
+          },
+        ]);
+        return;
+      }
       if (!response.ok) throw new Error("API error");
 
       const data = await response.json();

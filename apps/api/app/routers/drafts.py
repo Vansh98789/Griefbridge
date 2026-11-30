@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import get_current_user_id
 from app.core.database import get_db
+from app.core.usage import limit_usage
 from app.models.draft import TaskDraft
 from app.models.estate import ActionItem, EstateDocument
 from app.models.profile import UserProfile
@@ -89,7 +90,7 @@ async def get_draft(
     return {"draft": _to_dict(draft) if draft else None}
 
 
-@router.post("/tasks/{task_id}/draft/generate")
+@router.post("/tasks/{task_id}/draft/generate", dependencies=[Depends(limit_usage("draft"))])
 async def generate_draft(
     task_id: str,
     payload: Optional[GenerateRequest] = None,
