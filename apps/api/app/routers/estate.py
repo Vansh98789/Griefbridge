@@ -14,10 +14,11 @@ from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from app.core.auth import get_current_user_id
 from app.core.database import get_db
 from app.core.config import settings
+from app.models.draft import TaskDraft
 from app.models.estate import EstateDocument, ActionItem
 from app.services import storage_service
 from app.services.deadlines import (
@@ -278,6 +279,8 @@ async def delete_document(
         select(ActionItem).where(ActionItem.document_id == doc.id, ActionItem.user_id == user_id)
     )
     for task in tasks.scalars().all():
+        # Remove the drafts first; the database would otherwise refuse to delete the task.
+        await db.execute(delete(TaskDraft).where(TaskDraft.task_id == task.id))
         await db.delete(task)
     await db.delete(doc)
     await db.commit()

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CheckCircle, Circle, Clock, Info } from "lucide-react";
+import { CheckCircle, Circle, Clock, Info, PenLine } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { TASK_TIMELINES } from "@griefbridge/shared";
@@ -15,6 +15,8 @@ interface TaskCardProps {
   today: string;
   /** Change a task's date; pass null to go back to the suggested date. */
   onDueDateChange?: (id: string, dueDate: string | null) => void | Promise<void>;
+  /** Open the letter drafter for this task. Offered only for tasks that mean contacting someone. */
+  onOpenDraft?: (task: ActionItem) => void;
 }
 
 const dueToneClass: Record<DueTone, string> = {
@@ -47,7 +49,7 @@ const priorityConfig = {
   },
 };
 
-export function TaskCard({ task, onToggle, today, onDueDateChange }: TaskCardProps) {
+export function TaskCard({ task, onToggle, today, onDueDateChange, onOpenDraft }: TaskCardProps) {
   const [expanded, setExpanded] = useState(false);
   const config = priorityConfig[task.priority];
   const due = describeDue(task, today);
@@ -118,6 +120,16 @@ export function TaskCard({ task, onToggle, today, onDueDateChange }: TaskCardPro
             </div>
             {due.text && (
               <p className={cn("text-xs mt-1.5", dueToneClass[due.tone])}>{due.text}</p>
+            )}
+            {task.canDraft && onOpenDraft && (
+              <button
+                type="button"
+                onClick={() => onOpenDraft(task)}
+                className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-candle-400 hover:text-candle-300 border border-candle-400/30 hover:border-candle-400/60 rounded-full px-3 py-1 transition-colors"
+              >
+                <PenLine className="w-3 h-3" />
+                Handle it for me
+              </button>
             )}
 
             {/* Expanded details */}

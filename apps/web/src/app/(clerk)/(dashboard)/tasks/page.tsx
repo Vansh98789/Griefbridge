@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { CheckSquare, Filter, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TaskCard } from "@/components/estate/task-card";
+import { LetterDrafter } from "@/components/estate/letter-drafter";
 import { TASK_TIMELINES, TASK_CATEGORIES } from "@griefbridge/shared";
 import type { ActionItem, TaskCategory } from "@griefbridge/shared";
 import Link from "next/link";
@@ -21,6 +22,7 @@ export default function TasksPage() {
   const { profile, loaded: profileLoaded } = useProfile();
   const today = localDateString();
   const [attentionOnly, setAttentionOnly] = useState(false);
+  const [draftingTask, setDraftingTask] = useState<ActionItem | null>(null);
   const [tasks, setTasks] = useState<ActionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -261,6 +263,7 @@ export default function TasksPage() {
                 onToggle={toggleTask}
                 today={today}
                 onDueDateChange={changeDueDate}
+                onOpenDraft={setDraftingTask}
               />
             ))}
         </AnimatePresence>
@@ -272,6 +275,21 @@ export default function TasksPage() {
           <p>No tasks match the current filter.</p>
         </div>
       )}
+
+      {/* The letter drafter, opened from a task */}
+      <AnimatePresence>
+        {draftingTask && (
+          <LetterDrafter
+            key={draftingTask.id}
+            task={tasks.find((t) => t.id === draftingTask.id) ?? draftingTask}
+            onClose={() => setDraftingTask(null)}
+            onMarkComplete={async () => {
+              const current = tasks.find((t) => t.id === draftingTask.id);
+              if (current && !current.completed) await toggleTask(draftingTask.id);
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

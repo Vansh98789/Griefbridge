@@ -83,6 +83,11 @@ Task dates: `action_items.due_date` holds a calendar date and `due_source` says 
 notifications and the dashboard summary are computed in `app/services/insights.py`. Only
 `notification_dismissals` is stored for notifications.
 
+Letter drafts ("Handle It For Me"): one row per task in `task_drafts`, written by
+`app/services/letter_service.py`. The AI is given only numbered facts from the user's own document,
+cites which ones it used, and has any number it invented replaced with `[CHECK THIS NUMBER]`.
+The loved one's name and date of passing are never sent to the AI; they are filled in afterwards.
+
 Tasks with no `document_id` are the default checklist (created once per user); tasks with a
 `document_id` came from an uploaded document.
 

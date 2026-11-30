@@ -126,6 +126,8 @@ export interface ActionItem {
   dueDate?: string | null;
   /** Where the date came from: stated in a document, suggested from the date of passing, or set by the user. */
   dueSource?: DueSource | null;
+  /** True for tasks that mean contacting an institution, so a letter can be drafted. */
+  canDraft?: boolean;
   legalContext?: string;
   sourceDocumentId?: string;
 }
@@ -201,6 +203,27 @@ export interface MemorialMessage {
   content: string;
   timestamp: string;
   sourceMemories?: string[]; // IDs of memories used to generate response
+}
+
+// ---- Letter drafts ("Handle It For Me") ----
+export interface DraftSource {
+  /** A fact the letter uses, as it was found. */
+  fact: string;
+  /** Where it came from: a document's file name, "Your profile", or "The task checklist". */
+  from: string;
+}
+
+export interface TaskDraft {
+  taskId: string;
+  subject: string;
+  body: string;
+  sources: DraftSource[];
+  /** [PLACEHOLDERS] still in the text, such as [ACCOUNT NUMBER]. */
+  placeholders: string[];
+  /** How many numbers could not be matched to the user's documents and were marked for checking. */
+  flaggedNumbers: number;
+  documentId: string | null;
+  updatedAt: string | null;
 }
 
 // ---- Notifications & dashboard ----
