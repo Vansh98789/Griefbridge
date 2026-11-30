@@ -7,5 +7,6 @@ export default function ClerkLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <ClerkProvider>{children}</ClerkProvider>;
+  // Clerk Core 3: where to go after signing out is set here (UserButton no longer takes it).
+  return <ClerkProvider afterSignOutUrl="/">{children}</ClerkProvider>;
 }
