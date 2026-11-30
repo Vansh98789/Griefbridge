@@ -8,6 +8,7 @@ import {
   toGeminiHistory,
 } from "@/lib/gemini";
 import { fetchProfile, profilePromptSection } from "@/lib/profile";
+import { checkUsage } from "@/lib/usage";
 
 export const dynamic = "force-dynamic";
 
@@ -74,10 +75,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid messages" }, { status: 400 });
     }
 
+    // Count this message before any AI is called. A problem with the counter never blocks anyone.
+    const token = await getToken();
+    const usage = await checkUsage(token, "chat");
+    if (!usage.ok) {
+      return NextResponse.json(
+        { error: "rate_limited", message: usage.message },
+        { status: 429, headers: { "Retry-After": String(usage.retryAfterSeconds) } }
+      );
+    }
+
     // Find the memories most relevant to what was just said. If the search is unavailable,
     // fall back to the captions the browser sent so the chat still works.
     const lastUserMessage = turns[turns.length - 1].content;
-    const token = await getToken();
     const [relevant, profile] = await Promise.all([
       findRelevantMemories(token, lastUserMessage),
       fetchProfile(token),

@@ -1,7 +1,8 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { applyRules, breaksSupportRule, CALM_FALLBACK, parseReply } from "@/lib/companion-rules";
 import { fetchProfile, profilePromptSection } from "@/lib/profile";
+import { checkUsage } from "@/lib/usage";
 import {
   CHAT_SAFETY_SETTINGS,
   getGemini,
@@ -85,8 +86,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid messages" }, { status: 400 });
     }
 
+    // Count this message before any AI is called. A problem with the counter never blocks anyone.
+    const token = await getToken();
+    const usage = await checkUsage(token, "chat");
+    if (!usage.ok) {
+      return NextResponse.json(
+        { error: "rate_limited", message: usage.message },
+        { status: 429, headers: { "Retry-After": String(usage.retryAfterSeconds) } }
+      );
+    }
+
     // Tell the companion who the person is talking about, if they shared it.
-    const system = SYSTEM_PROMPT + profilePromptSection(await fetchProfile(await getToken()));
+    const system = SYSTEM_PROMPT + profilePromptSection(await fetchProfile(token));
 
     let reply = applyRules(parseReply(await askModel(turns, system)));
 

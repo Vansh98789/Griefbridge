@@ -257,6 +257,25 @@ export interface DashboardSummary {
   alerts: { count: number; top: DashboardAlert[] };
 }
 
+// ---- Fair use ----
+export interface UsageRow {
+  kind: "chat" | "estate_upload" | "vault_upload" | "draft";
+  label: string;
+  usedToday: number;
+  perDay: number;
+  perMinute: number;
+}
+
+export interface UsageResponse {
+  enabled: boolean;
+  usage: UsageRow[];
+}
+
+/** Result of counting one conversation message before the AI is called. */
+export type UsageCheck =
+  | { ok: true }
+  | { ok: false; message: string; retryAfterSeconds: number };
+
 // ---- API Response Types ----
 export interface ApiResponse<T> {
   success: boolean;
