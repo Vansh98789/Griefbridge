@@ -21,6 +21,7 @@ const navItems = [
   { href: "/estate", icon: FileText, label: "Estate" },
   { href: "/vault", icon: BookOpen, label: "Memory Vault" },
   { href: "/tasks", icon: CheckSquare, label: "Tasks" },
+  { href: "/settings", icon: Settings, label: "Settings" },
 ];
 
 export function Sidebar() {

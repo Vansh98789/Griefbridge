@@ -9,6 +9,7 @@ const pageTitles: Record<string, string> = {
   "/estate": "Estate Intelligence",
   "/vault": "Memory Vault",
   "/tasks": "Estate Checklist",
+  "/settings": "Settings",
 };
 
 export function TopBar() {
