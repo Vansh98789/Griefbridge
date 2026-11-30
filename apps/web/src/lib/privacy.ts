@@ -32,6 +32,8 @@ export function dataRecipients(tier: GeminiTier): DataRecipient[] {
         "What you write in the Companion and in the memorial chat",
         "Photos, and pages of scanned documents, so they can be read or described",
         "Short pieces of the text saved with your memories, so they can be searched",
+        "A few of your saved memories, only when you talk about remembering",
+        "The titles of a few open tasks, only when you ask about practical matters",
       ],
       note:
         tier === "paid"
