@@ -179,7 +179,8 @@ export interface MemoryItem {
   id: string;
   userId: string;
   type: "photo" | "voice_memo" | "video" | "text";
-  fileUrl?: string;
+  /** A temporary link (valid for about an hour) to the stored original, or null if none was kept. */
+  fileUrl?: string | null;
   content?: string; // for text memories
   caption?: string;
   uploadedAt: string;

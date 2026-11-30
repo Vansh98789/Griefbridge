@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Image as ImageIcon, Mic, Video, FileText, CheckCircle, Loader2, Pencil } from "lucide-react";
+import { Image as ImageIcon, Mic, Video, FileText, CheckCircle, Loader2, Pencil, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { memoryTitle } from "@/lib/memories";
 import { DeleteButton } from "@/components/shared/delete-button";
 import type { MemoryItem } from "@griefbridge/shared";
 
 interface MemoryGridProps {
   memories: MemoryItem[];
+  /** Open a memory in the larger viewer. */
+  onOpen?: (id: string) => void;
   onDelete?: (id: string) => void | Promise<void>;
   /** Saves a new caption. Should throw if saving fails so the editor stays open. */
   onCaptionSave?: (id: string, caption: string) => void | Promise<void>;
@@ -76,7 +79,7 @@ function CaptionEditor({
   );
 }
 
-export function MemoryGrid({ memories, onDelete, onCaptionSave }: MemoryGridProps) {
+export function MemoryGrid({ memories, onOpen, onDelete, onCaptionSave }: MemoryGridProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   return (
@@ -95,25 +98,38 @@ export function MemoryGrid({ memories, onDelete, onCaptionSave }: MemoryGridProp
               transition={{ delay: i * 0.05 }}
               className="glass-card rounded-xl p-4 hover:border-purple-400/30 transition-colors group"
             >
-              {/* Preview */}
-              {memory.type === "photo" && memory.fileUrl ? (
-                <div className="aspect-square rounded-lg overflow-hidden mb-3 bg-muted">
-                  <img
-                    src={memory.fileUrl}
-                    alt={memory.content ?? memory.caption ?? "Memory"}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
-              ) : (
-                <div
-                  className={cn(
-                    "aspect-square rounded-lg flex items-center justify-center mb-3",
-                    config.bg
-                  )}
-                >
-                  <config.icon className={cn("w-8 h-8", config.color)} />
-                </div>
-              )}
+              {/* Preview: opens the larger viewer */}
+              <button
+                type="button"
+                onClick={() => onOpen?.(memory.id)}
+                disabled={!onOpen}
+                aria-label={`Open ${memoryTitle(memory)}`}
+                className="block w-full text-left rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400/60 disabled:cursor-default"
+              >
+                {memory.type === "photo" && memory.fileUrl ? (
+                  <div className="aspect-square rounded-lg overflow-hidden mb-3 bg-muted">
+                    <img
+                      src={memory.fileUrl}
+                      alt={memory.content ?? memory.caption ?? "Memory"}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className={cn(
+                      "relative aspect-square rounded-lg flex items-center justify-center mb-3",
+                      config.bg
+                    )}
+                  >
+                    <config.icon className={cn("w-8 h-8", config.color)} />
+                    {(memory.type === "voice_memo" || memory.type === "video") && (
+                      <span className="absolute bottom-2 right-2 rounded-full bg-background/70 p-1.5">
+                        <Play className={cn("w-3 h-3", config.color)} />
+                      </span>
+                    )}
+                  </div>
+                )}
+              </button>
 
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
