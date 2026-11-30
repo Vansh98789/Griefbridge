@@ -8,6 +8,8 @@ import copy
 import os
 import uuid
 import tempfile
+from datetime import date
+from typing import Optional
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool
@@ -18,13 +20,20 @@ from app.core.database import get_db
 from app.core.config import settings
 from app.models.estate import EstateDocument, ActionItem
 from app.services import storage_service
+from app.services.deadlines import (
+    EARLIEST_DATE,
+    LATEST_DATE,
+    get_date_of_passing,
+    reset_to_suggested,
+    to_datetime,
+)
 from app.services.document_processor import process_document
 from app.services.file_validation import invalid_file_message, matches_extension
 from app.services.task_service import (
     VALID_DOCUMENT_TYPES,
     action_item_to_dict,
     action_items_from_extraction,
-    seed_default_tasks,
+    ensure_checklist,
 )
 
 router = APIRouter(prefix="/api/estate", tags=["estate"])
@@ -35,7 +44,10 @@ MAX_SIZE_BYTES = settings.MAX_FILE_SIZE_MB * 1024 * 1024
 
 
 class TaskUpdate(BaseModel):
-    completed: StrictBool  # only true/false; strings like "yes" are rejected
+    """Send `completed`, `dueDate`, or both. `dueDate: null` goes back to the suggested date."""
+
+    completed: Optional[StrictBool] = None  # only true/false; strings like "yes" are rejected
+    dueDate: Optional[date] = None
 
 
 class AnomalyUpdate(BaseModel):
@@ -131,7 +143,9 @@ async def upload_document(
         doc.processed = True
 
         # Save the AI-generated action items so they appear on the Tasks page
-        tasks = action_items_from_extraction(extracted, user_id, doc.id)
+        tasks = action_items_from_extraction(
+            extracted, user_id, doc.id, await get_date_of_passing(db, user_id)
+        )
         db.add_all(tasks)
 
         await db.commit()
@@ -177,8 +191,7 @@ async def get_tasks(
 
     The default checklist is created the first time this is called.
     """
-    await seed_default_tasks(db, user_id)
-    await db.commit()  # release the seeding lock before reading
+    await ensure_checklist(db, user_id)
 
     result = await db.execute(
         select(ActionItem)
@@ -197,7 +210,15 @@ async def update_task(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    """Mark a task complete or incomplete."""
+    """Mark a task complete or incomplete, and/or change its due date."""
+    sent = body.model_fields_set
+    if not sent & {"completed", "dueDate"}:
+        raise HTTPException(status_code=400, detail="Nothing to update")
+    if "completed" in sent and body.completed is None:
+        raise HTTPException(status_code=400, detail="completed must be true or false")
+    if body.dueDate is not None and not (EARLIEST_DATE <= body.dueDate <= LATEST_DATE):
+        raise HTTPException(status_code=422, detail="That date is out of range")
+
     try:
         task_uuid = uuid.UUID(task_id)
     except ValueError:
@@ -213,7 +234,14 @@ async def update_task(
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
-    task.completed = body.completed
+    if "completed" in sent:
+        task.completed = body.completed
+    if "dueDate" in sent:
+        if body.dueDate is None:
+            reset_to_suggested(task, await get_date_of_passing(db, user_id))
+        else:
+            task.due_date = to_datetime(body.dueDate)
+            task.due_source = "manual"
 
     await db.commit()
     return {"success": True, "task": action_item_to_dict(task)}

@@ -8,7 +8,7 @@ This spec covers the three core panels and their AI integrations.
 
 **Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. The "Handle It For Me" section (REQ-060 to REQ-068) is a proposed feature and is not built.
 
-Features still to build: letter drafter (REQ-060 to REQ-068), real task due dates, in-app notifications, a live dashboard, estate insights, memory playback, a settings page with data export and delete.
+Features still to build: letter drafter (REQ-060 to REQ-068), estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates), playing back voice memos and videos with a photo viewer, a settings page with data export and delete, and the companion extras listed below.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -60,6 +60,19 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-072: The companion and the memorial chat shall be told the person's name and relationship, and shall use the name naturally and sparingly. The date of passing is never sent to an AI model
 - [ ] REQ-073: Names shall be cleaned before storage and again before use in a prompt (no line breaks, control characters or quotes), so a name cannot carry instructions into an AI prompt
 - [ ] REQ-074: The date of passing shall not be in the future or before 1900. It is stored so later features can compute real due dates for tasks
+
+### Deadlines, Notifications and Dashboard
+
+- [ ] REQ-080: Every task shall be able to carry a real due date, with a recorded source: `document` (the document states a deadline), `suggested` (worked out from the date of passing and the task's timeline bucket: week 1 = +7 days, month 1 = +30, 3 months = +90, 6 months = +182, year 1 = +365), or `manual` (set by the user)
+- [ ] REQ-081: The AI shall report a task date only when a document explicitly states one; it must never estimate a date. Anything that is not a real calendar date is ignored
+- [ ] REQ-082: Only suggested dates are recalculated automatically (when the date of passing is added, changed or removed, and for tasks created before dates existed). Dates from a document or set by the user are never overwritten
+- [ ] REQ-083: The user shall be able to change any task's date, and return to the suggested date with one action
+- [ ] REQ-084: Dates shall be worded calmly, as guidance and not as a verdict: no "overdue", "late", "urgent" or exclamation marks. The wording shall say where the date came from
+- [ ] REQ-085: The bell in the top bar shall list tasks due within 7 days or past their date, and critical or high-urgency document alerts. Each item can be dismissed, and dismissed items return only if the situation changes (for example, the date moves)
+- [ ] REQ-086: Notifications shall be worked out from the user's data on request. Only dismissals are stored. What the bell shows shall not depend on which page was opened first
+- [ ] REQ-087: The browser sends its own local date so "today" matches the user's timezone. A date far from the server's is ignored
+- [ ] REQ-088: The dashboard shall show real figures: documents, memories, task progress, how many tasks are worth a look soon, the next three tasks, and the most important active alerts. The "upload your first document" prompt shall appear only when there are no documents
+- [ ] REQ-089: Tasks shall be filterable to those worth a look soon, and sorted by priority and then by date
 
 ### Task Checklist
 

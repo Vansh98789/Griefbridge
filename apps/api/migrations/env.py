@@ -12,6 +12,7 @@ from app.core.database import Base
 import app.models.estate  # noqa: F401  (registers the tables on Base.metadata)
 import app.models.memory  # noqa: F401
 import app.models.profile  # noqa: F401
+import app.models.notification  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:

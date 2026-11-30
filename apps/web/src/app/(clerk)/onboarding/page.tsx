@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { RELATIONSHIPS } from "@griefbridge/shared";
 import type { Profile, Relationship } from "@griefbridge/shared";
-import { localDateString, useProfile } from "@/lib/use-profile";
+import { localDateString } from "@/lib/dates";
+import { useProfile } from "@/lib/use-profile";
 
 export const dynamic = "force-dynamic";
 

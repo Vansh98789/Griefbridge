@@ -35,7 +35,10 @@ class ActionItem(Base):
     priority = Column(String, nullable=False, default="medium")
     timeline = Column(String, nullable=False, default="month1")
     completed = Column(Boolean, default=False)
-    due_date = Column(DateTime, nullable=True)
+    due_date = Column(DateTime, nullable=True)  # a calendar date, stored at midnight
+    # Where the date came from: "document" (stated in an uploaded document), "suggested"
+    # (worked out from the date of passing), "manual" (set by the user), or NULL (no date).
+    due_source = Column(String, nullable=True)
     legal_context = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

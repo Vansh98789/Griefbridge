@@ -7,6 +7,7 @@ text of sensible length. Nothing here calls an AI.
 """
 
 import math
+from datetime import date, datetime, time
 from typing import Any, Optional
 
 VALID_CATEGORIES = {
@@ -26,6 +27,21 @@ VALID_ANOMALY_URGENCIES = {"critical", "high", "medium"}  # the UI has no style 
 
 MAX_TASKS_PER_DOCUMENT = 5
 MAX_LIST_ITEMS = 50
+
+EARLIEST_DATE = date(1900, 1, 1)
+LATEST_DATE = date(2100, 12, 31)
+
+
+def parse_iso_date(value: object) -> Optional[date]:
+    """Reads "YYYY-MM-DD" (the start of a longer timestamp is fine). Returns None for anything
+    else, and for dates outside a sensible range."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = date.fromisoformat(value.strip()[:10])
+    except ValueError:
+        return None
+    return parsed if EARLIEST_DATE <= parsed <= LATEST_DATE else None
 
 
 def clean_text(value: Any, limit: int) -> Optional[str]:
@@ -63,6 +79,8 @@ def normalize_action_item(raw: Any) -> Optional[dict[str, Any]]:
     category = raw.get("category")
     priority = raw.get("priority")
     timeline = raw.get("timeline")
+    # A deadline date only counts if the document stated one; it must be a real calendar date.
+    due = parse_iso_date(raw.get("dueDate"))
     return {
         "title": title,
         "description": clean_text(raw.get("description"), 2000),
@@ -70,6 +88,8 @@ def normalize_action_item(raw: Any) -> Optional[dict[str, Any]]:
         "priority": priority if priority in VALID_PRIORITIES else "medium",
         "timeline": timeline if timeline in VALID_TIMELINES else "month1",
         "legal_context": clean_text(raw.get("legalContext"), 2000),
+        "due_date": datetime.combine(due, time.min) if due else None,
+        "due_source": "document" if due else None,
     }
 
 
@@ -157,6 +177,7 @@ def _normalize_action_item_for_display(raw: Any) -> Optional[dict[str, Any]]:
         "priority": fields["priority"],
         "timeline": fields["timeline"],
         "legalContext": fields["legal_context"],
+        "dueDate": fields["due_date"].date().isoformat() if fields["due_date"] else None,
     }
 
 

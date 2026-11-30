@@ -50,6 +50,8 @@ You have been given the text of a document from their estate. Your job is to:
 
 Today's date: {today}
 
+For "dueDate": use a date only when the document explicitly gives one for that action (for example "claim must be filed by 2026-12-15"). Never work out, estimate or guess a date, and never use today's date. If the document gives no such date, use null.
+
 IMPORTANT: Respond ONLY with valid JSON matching this exact structure:
 {{
   "documentType": "will|insurance_policy|bank_statement|property_deed|tax_return|subscription|other",
@@ -84,7 +86,8 @@ IMPORTANT: Respond ONLY with valid JSON matching this exact structure:
       "category": "financial|legal|government|subscriptions|social_media|insurance|property|medical|personal",
       "priority": "critical|high|medium|low",
       "timeline": "week1|month1|month3|month6|year1",
-      "legalContext": "relevant legal information or deadline context"
+      "legalContext": "relevant legal information or deadline context",
+      "dueDate": "YYYY-MM-DD if the document itself states a specific calendar deadline for this action, otherwise null"
     }}
   ],
   "anomalies": [

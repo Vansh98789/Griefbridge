@@ -8,10 +8,17 @@ A task with document_id = NULL is a default (checklist) task; a task with a
 document_id came from an uploaded document.
 """
 
-from typing import Any
+from datetime import date
+from typing import Any, Optional
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.estate import ActionItem
+from app.services.deadlines import (
+    get_date_of_passing,
+    refresh_suggested_due_dates,
+    suggested_due_date,
+    to_datetime,
+)
 from app.services.extraction_schema import (  # noqa: F401  (re-exported for callers)
     MAX_TASKS_PER_DOCUMENT,
     VALID_CATEGORIES,
@@ -90,7 +97,19 @@ DEFAULT_TASKS: list[dict[str, str]] = [
 ]
 
 
-def action_items_from_extraction(extracted: dict, user_id: str, document_id) -> list[ActionItem]:
+def _with_suggested_date(fields: dict[str, Any], date_of_passing: Optional[date]) -> dict[str, Any]:
+    """Adds a suggested due date unless the document already gave one."""
+    if fields.get("due_date") is not None:
+        return fields
+    suggestion = suggested_due_date(date_of_passing, fields["timeline"])
+    if suggestion is None:
+        return fields
+    return {**fields, "due_date": to_datetime(suggestion), "due_source": "suggested"}
+
+
+def action_items_from_extraction(
+    extracted: dict, user_id: str, document_id, date_of_passing: Optional[date] = None
+) -> list[ActionItem]:
     """Build (unsaved) ActionItem rows from a document's extracted data."""
     raw_items = extracted.get("actionItems")
     if not isinstance(raw_items, list):
@@ -99,6 +118,7 @@ def action_items_from_extraction(extracted: dict, user_id: str, document_id) -> 
     for raw in raw_items[:MAX_TASKS_PER_DOCUMENT]:
         fields = normalize_action_item(raw)
         if fields:
+            fields = _with_suggested_date(fields, date_of_passing)
             items.append(ActionItem(user_id=user_id, document_id=document_id, **fields))
     return items
 
@@ -120,8 +140,20 @@ async def seed_default_tasks(db: AsyncSession, user_id: str) -> None:
     )
     if existing.first() is not None:
         return
-    db.add_all([ActionItem(user_id=user_id, document_id=None, **task) for task in DEFAULT_TASKS])
+    date_of_passing = await get_date_of_passing(db, user_id)
+    db.add_all([
+        ActionItem(user_id=user_id, document_id=None, **_with_suggested_date(dict(task), date_of_passing))
+        for task in DEFAULT_TASKS
+    ])
     await db.flush()
+
+
+async def ensure_checklist(db: AsyncSession, user_id: str) -> None:
+    """Makes sure the user has their default checklist, and that tasks have suggested dates when
+    the date of passing is known (older tasks were made before dates existed). Commits."""
+    await seed_default_tasks(db, user_id)
+    await refresh_suggested_due_dates(db, user_id, await get_date_of_passing(db, user_id))
+    await db.commit()  # also releases the seeding lock
 
 
 def action_item_to_dict(task: ActionItem) -> dict[str, Any]:
@@ -133,7 +165,8 @@ def action_item_to_dict(task: ActionItem) -> dict[str, Any]:
         "priority": task.priority,
         "timeline": task.timeline,
         "completed": bool(task.completed),
-        "dueDate": task.due_date.isoformat() if task.due_date else None,
+        "dueDate": task.due_date.date().isoformat() if task.due_date else None,
+        "dueSource": task.due_source if task.due_date else None,
         "legalContext": task.legal_context,
         "sourceDocumentId": str(task.document_id) if task.document_id else None,
     }

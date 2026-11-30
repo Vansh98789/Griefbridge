@@ -7,7 +7,10 @@ import { Button } from "@/components/ui/button";
 import { TaskCard } from "@/components/estate/task-card";
 import { TASK_TIMELINES, TASK_CATEGORIES } from "@griefbridge/shared";
 import type { ActionItem, TaskCategory } from "@griefbridge/shared";
+import Link from "next/link";
 import { useApi, readApiError } from "@/lib/use-api";
+import { localDateString, needsAttention } from "@/lib/dates";
+import { useProfile } from "@/lib/use-profile";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +18,9 @@ type Timeline = "week1" | "month1" | "month3" | "month6" | "year1";
 
 export default function TasksPage() {
   const api = useApi();
+  const { profile, loaded: profileLoaded } = useProfile();
+  const today = localDateString();
+  const [attentionOnly, setAttentionOnly] = useState(false);
   const [tasks, setTasks] = useState<ActionItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,11 +73,33 @@ export default function TasksPage() {
     }
   };
 
+  // Change a task's date, or pass null to go back to the suggested date. The server decides
+  // the final date and where it came from, so we show what it sends back.
+  const changeDueDate = async (id: string, dueDate: string | null) => {
+    setError(null);
+    try {
+      const response = await api(`/api/estate/tasks/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dueDate }),
+      });
+      if (!response.ok) throw new Error(await readApiError(response));
+      const data = await response.json();
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...data.task } : t)));
+    } catch (err) {
+      console.error("Failed to save date:", err);
+      setError("Couldn't save that date. Please try again.");
+    }
+  };
+
   const filtered = tasks.filter((t) => {
     if (activeTimeline !== "all" && t.timeline !== activeTimeline) return false;
     if (activeCategory !== "all" && t.category !== activeCategory) return false;
+    if (attentionOnly && !needsAttention(t, today)) return false;
     return true;
   });
+  const attentionCount = tasks.filter((t) => needsAttention(t, today)).length;
+  const hasAnyDate = tasks.some((t) => t.dueDate);
 
   const completed = tasks.filter((t) => t.completed).length;
   const percent = tasks.length === 0 ? 0 : Math.round((completed / tasks.length) * 100);
@@ -116,6 +144,36 @@ export default function TasksPage() {
         </div>
         <p className="text-xs text-muted-foreground mt-2">{percent}% complete</p>
       </motion.div>
+
+      {/* Dates: offer to add the date of passing, or filter to what needs a look */}
+      {profileLoaded && !profile?.dateOfPassing && !loading && (
+        <div className="glass-card rounded-xl p-4 mb-6 text-sm text-muted-foreground">
+          If you&apos;d like suggested dates for these tasks, you can share the date they passed.{" "}
+          <Link
+            href="/onboarding?edit=1"
+            className="text-candle-400 hover:text-candle-300 underline-offset-2 hover:underline"
+          >
+            Add it
+          </Link>
+          . You can also set a date on any task yourself.
+        </div>
+      )}
+      {hasAnyDate && (
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <Button
+            size="sm"
+            variant={attentionOnly ? "default" : "outline"}
+            onClick={() => setAttentionOnly((on) => !on)}
+            className="text-xs"
+            aria-pressed={attentionOnly}
+          >
+            Worth a look soon{attentionCount > 0 ? ` (${attentionCount})` : ""}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            Dates are a guide, not a deadline you have to meet.
+          </span>
+        </div>
+      )}
 
       {/* Timeline filter */}
       <motion.div
@@ -191,10 +249,19 @@ export default function TasksPage() {
           {filtered
             .sort((a, b) => {
               const priorityOrder = { critical: 0, high: 1, medium: 2, low: 3 };
-              return priorityOrder[a.priority] - priorityOrder[b.priority];
+              const byPriority = priorityOrder[a.priority] - priorityOrder[b.priority];
+              if (byPriority !== 0) return byPriority;
+              // Within a priority, the sooner date comes first and tasks without a date come last.
+              return (a.dueDate ?? "9999-12-31").localeCompare(b.dueDate ?? "9999-12-31");
             })
             .map((task) => (
-              <TaskCard key={task.id} task={task} onToggle={toggleTask} />
+              <TaskCard
+                key={task.id}
+                task={task}
+                onToggle={toggleTask}
+                today={today}
+                onDueDateChange={changeDueDate}
+              />
             ))}
         </AnimatePresence>
       </div>

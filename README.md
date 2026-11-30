@@ -139,6 +139,10 @@ python -m alembic upgrade head
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
+**After pulling new code, run `python -m alembic upgrade head` before starting the API.** Starting the
+API creates missing tables on its own, but it can never add a column to a table that already exists,
+so a new version that reads a new column fails until the migration has run.
+
 When the data model changes, add a migration instead of editing tables by hand:
 `python -m alembic revision -m "describe the change"`, edit the new file in
 `apps/api/migrations/versions/`, then run `python -m alembic upgrade head`.
