@@ -6,6 +6,10 @@ GriefBridge is an AI-powered platform that helps people navigate the death of a 
 
 This spec covers the three core panels and their AI integrations.
 
+**Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. The "Handle It For Me" section (REQ-060 to REQ-068) is a proposed feature and is not built.
+
+Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
+
 ---
 
 ## Requirements
@@ -15,7 +19,7 @@ This spec covers the three core panels and their AI integrations.
 - [ ] REQ-001: The companion shall maintain conversation history within a session
 - [ ] REQ-002: The companion shall detect emotional distress signals in user messages and classify distress level (0-10)
 - [ ] REQ-003: The companion shall shift to pure support mode when distress > 6, never mentioning tasks
-- [ ] REQ-004: The companion shall shift to task-assist mode when user explicitly asks practical questions and distress < 4
+- [ ] REQ-004: The companion shall shift to task-assist mode only when the user explicitly asks practical questions and distress < 3 (the threshold in `steering/ai-tone-guidelines.md`). The server enforces this: the mode is forced to support above that level, and above distress 6 a reply that talks about tasks is regenerated once and then replaced with a calm fallback
 - [ ] REQ-005: The companion shall return structured JSON with response content + emotional context
 - [ ] REQ-006: The UI shall show a real-time emotional state indicator (calm, grief, overwhelmed, hopeful, etc.)
 - [ ] REQ-007: The companion shall display a typing indicator while generating responses
@@ -23,41 +27,61 @@ This spec covers the three core panels and their AI integrations.
 
 ### Panel 2: Estate Intelligence Engine
 
-- [ ] REQ-010: Users shall be able to upload PDF, PNG, JPG, DOCX documents (max 50MB)
+- [ ] REQ-010: Users shall be able to upload PDF, PNG, JPG, WEBP, DOCX documents (max 50MB). Legacy .doc is not supported; users are asked to save as .docx or PDF
 - [ ] REQ-011: The system shall extract raw text from PDFs using pypdf
-- [ ] REQ-012: The system shall extract text from image documents using GPT-4o vision
+- [ ] REQ-012: The system shall extract text from image documents and scanned PDFs (PDFs with no text layer) using Gemini vision, and from .docx files by reading the document XML
 - [ ] REQ-013: The AI shall classify each document into: will, insurance_policy, bank_statement, property_deed, tax_return, subscription, other
 - [ ] REQ-014: The AI shall extract key entities (persons, organizations, accounts, properties)
 - [ ] REQ-015: The AI shall extract important dates and flag critical ones (expiring policies, filing deadlines)
 - [ ] REQ-016: The AI shall extract monetary values and classify as asset/liability/insurance/account
 - [ ] REQ-017: The AI shall generate 1-5 prioritized action items per document
 - [ ] REQ-018: Action items shall have: title, description, category, priority (critical/high/medium/low), timeline (week1/month1/month3/month6/year1), legalContext
-- [ ] REQ-019: Anomalies (expiring policies, missing documents) shall be surfaced as dismissible alerts
-- [ ] REQ-020: The estate overview shall aggregate assets, liabilities, and entity counts across all documents
+- [ ] REQ-019: Anomalies (expiring policies, missing documents) shall be surfaced as dismissible alerts. A dismissed alert stays dismissed across visits (saved on the document)
+- [ ] REQ-020: The estate overview shall aggregate assets, liabilities, and entity counts across all documents. Amounts in different currencies are never added together (the most common currency is used and the rest are reported as left out), and the overview tells the user to check the figures against the originals
+- [ ] REQ-021: AI output shall be validated before it is saved or shown: unknown categories, priorities, urgencies and document types fall back to safe values, and money amounts must be real numbers
 
 ### Panel 3: Memory Vault
 
 - [ ] REQ-030: Users shall be able to upload photos (PNG, JPG, WEBP), voice memos (MP3, WAV, M4A), and videos (MP4, MOV)
-- [ ] REQ-031: Voice memos shall be transcribed using OpenAI Whisper
-- [ ] REQ-032: All memories shall be embedded using text-embedding-3-small for semantic search
-- [ ] REQ-033: The memorial chat shall use uploaded memories as context for responses
+- [ ] REQ-031: Voice memos and videos (.mp4, .webm) shall be transcribed using Whisper hosted on Groq (free tier; OpenAI's Whisper API was dropped because it is paid). Groq's free tier limits files to 25 MB, and .mov files are not accepted by Groq, so those are saved without a transcript
+- [ ] REQ-032: All memories shall be embedded using Gemini embeddings for semantic search
+- [ ] REQ-033: The memorial chat shall use the memories most relevant to each message (semantic search over embeddings) as context for responses
 - [ ] REQ-034: The memorial AI shall respond in the spirit of the deceased based on memories, not simulate them directly
-- [ ] REQ-035: The memory grid shall display photos with previews and show type icons for audio/video
+- [ ] REQ-035: The memory grid shall display photos with previews (originals kept in a private R2 bucket and shown through expiring signed links) and show type icons for audio/video
+- [ ] REQ-036: Each photo shall get a short AI-written description when uploaded, and users shall be able to add or edit a note on any memory. Both are used for search and the memorial chat, and editing a note refreshes the search index
+- [ ] REQ-037: When a transcript cannot be made (unsupported .mov, file over 25 MB, or a failed attempt) the memory shall still be saved and the user told why
 
 ### Task Checklist
 
-- [ ] REQ-040: The task list shall pre-populate with 8 default estate tasks (from shared constants)
+- [ ] REQ-040: The task list shall pre-populate with 8 default estate tasks, created once per user by the backend (`apps/api/app/services/task_service.py`, the only copy of the list)
 - [ ] REQ-041: Additional tasks shall be added when documents are processed
 - [ ] REQ-042: Tasks shall be filterable by timeline and category
 - [ ] REQ-043: Tasks shall show a progress bar based on completion percentage
 - [ ] REQ-044: Each task shall be expandable to show description and legal context
 - [ ] REQ-045: Tasks shall be marked complete with a checkbox
 
+### Feature: "Handle It For Me" Letter Drafter
+
+Turns a task from "something to do" into a ready-to-send draft. Uses data already extracted from uploaded documents; no new paid APIs.
+
+- [ ] REQ-060: Each task that involves contacting an institution (bank, insurer, utility, subscription, government office) shall show a "Handle it for me" action
+- [ ] REQ-061: The action shall generate a draft letter or email using the task, its legalContext, and the entities, account/policy numbers, and dates extracted from the related document
+- [ ] REQ-062: The draft shall use only facts found in the user's uploaded documents; any missing fact shall appear as a clearly marked placeholder (e.g. [ACCOUNT NUMBER]) and never be invented
+- [ ] REQ-063: Each draft shall list its sources (document name and the fact used) so the user can verify them
+- [ ] REQ-064: The user shall be able to edit the draft, copy it, download it as a PDF, and open it as a pre-filled email (mailto)
+- [ ] REQ-065: Drafts shall use warm, plain language and the guidelines in `steering/ai-tone-guidelines.md`; no clinical wording
+- [ ] REQ-066: Drafts shall be saved per task and scoped by user_id; regenerating shall replace the previous draft only after user confirmation
+- [ ] REQ-067: Generation shall use Groq (`GROQ_CHAT_MODEL`) and go through a backend route; errors shall be shown in human language
+- [ ] REQ-068: The user shall be able to mark the task complete directly after sending a draft
+
 ### Authentication & Security
 
 - [ ] REQ-050: All routes shall require Clerk authentication
 - [ ] REQ-051: User data shall be scoped by user_id — users cannot access other users' data
-- [ ] REQ-052: File uploads shall be validated for type and size before processing
+- [ ] REQ-052: File uploads shall be validated for type and size before processing. The type check looks at the file's actual leading bytes as well as its extension, so a renamed file is rejected
+- [ ] REQ-054: Users shall be able to permanently delete any document (with the tasks generated from it) and any memory, including the stored file, after a confirmation step
+- [ ] REQ-055: Calls to Gemini and Groq shall be retried a few times on rate-limit and temporary server errors before an error is shown
+- [ ] REQ-056: Database tables shall be managed with Alembic migrations (`apps/api/migrations`). The first migration only creates missing tables, so it is safe on a database the app already created
 - [ ] REQ-053: API keys shall never appear in frontend code — all AI calls go through API routes
 
 ---
@@ -86,7 +110,7 @@ app/
 │   ├── estate/       # Panel 2: Document upload
 │   ├── vault/        # Panel 3: Memory upload + memorial chat
 │   └── tasks/        # Estate checklist
-└── api/              # Next.js API routes (proxies to FastAPI or direct OpenAI)
+└── api/              # Next.js API routes (proxies to FastAPI or direct Gemini)
 ```
 
 ### AI Pipeline
@@ -96,9 +120,9 @@ Document Upload
     ↓
 File type detection (PDF vs image)
     ↓
-Text extraction (pypdf OR GPT-4o vision)
+Text extraction (pypdf OR Gemini vision)
     ↓
-GPT-4o structured extraction
+Groq structured extraction (JSON mode)
     ↓
 JSON: entities + dates + monetary values + action items + anomalies
     ↓
@@ -115,7 +139,7 @@ Return to frontend for display
 Complete the `/api/chat` Next.js route with emotional context detection and JSON response format.
 
 ### Task 2: Document Processing Pipeline
-Implement `document_processor.py` with PDF and image text extraction, then GPT-4o structured extraction.
+Implement `document_processor.py` with PDF and image text extraction, then Groq structured extraction.
 
 ### Task 3: Estate Upload UI
 Build the drag-and-drop upload zone, document cards, and anomaly alerts.
@@ -131,3 +155,6 @@ Build the sidebar with animated active indicator and all navigation items.
 
 ### Task 7: Landing Page
 Build the public landing page with hero, stats, and feature panels.
+
+### Task 8: Letter Drafter ("Handle It For Me")
+Add a backend route that drafts a letter for a task from its source document data, a draft store scoped by user_id, and a task-card UI with edit, copy, PDF download, and mailto actions. Ensure document processing saves action items as task rows so the feature has tasks to act on (REQ-041).

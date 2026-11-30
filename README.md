@@ -46,7 +46,7 @@ Upload any document — will, insurance policy, bank statement, deed:
 ### 📷 Panel 3 — Memory Vault
 Upload photos, voice memos, and videos:
 - AI **transcribes audio** and embeds all memories for semantic search
-- **Memorial chat** — a conversational interface grounded in what they left behind
+- **Memorial chat** — a conversational interface grounded in the memories most relevant to what you say
 - Not simulation — a compassionate bridge to what they meant to you
 
 ---
@@ -57,9 +57,11 @@ Upload photos, voice memos, and videos:
 |---|---|
 | **Frontend** | Next.js 14, TypeScript, Tailwind CSS, Framer Motion |
 | **Backend** | FastAPI (Python), SQLAlchemy async |
-| **Database** | PostgreSQL + pgvector |
-| **AI** | Google Gemini 1.5 Flash (free tier), Gemini embeddings |
-| **Database** | Neon PostgreSQL (free tier, serverless) |
+| **Migrations** | Alembic |
+| **AI (Gemini, free tier)** | Companion chat, memorial chat, scanned-document OCR, embeddings |
+| **AI (Groq, free tier)** | Audio transcription (Whisper large-v3-turbo), document extraction (Llama 3.3 70B) |
+| **Database** | PostgreSQL, e.g. Neon (free tier, serverless) |
+| **File storage (optional)** | Cloudflare R2, private bucket (free tier) |
 | **Auth** | Clerk |
 | **Monorepo** | Turborepo + pnpm workspaces |
 
@@ -72,6 +74,9 @@ griefbridge/
 ├── apps/
 │   ├── web/          # Next.js 14 frontend
 │   └── api/          # FastAPI Python backend
+│       ├── app/          # routers, services, models
+│       ├── migrations/   # Alembic database migrations
+│       └── tests/        # pytest suite
 ├── packages/
 │   └── shared/       # TypeScript types & constants
 └── .kiro/            # Kiro AI configuration
@@ -87,9 +92,9 @@ griefbridge/
 
 ### Prerequisites
 - Node.js 18+
-- Python 3.11+
+- Python 3.11 to 3.13 (the pinned packages in `apps/api/requirements.txt` do not install on Python 3.14)
 - pnpm 8+
-- PostgreSQL (with pgvector extension)
+- PostgreSQL (no extensions needed; memory search is done in the API)
 
 ### 1. Clone & Install
 
@@ -102,31 +107,52 @@ pnpm install
 ### 2. Configure Environment
 
 ```bash
+# One template at the repo root covers both apps (see .env.example for where to get each free key)
+
 # Frontend
-cp apps/web/.env.local.example apps/web/.env.local
-# Fill in: OPENAI_API_KEY, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY
+cp .env.example apps/web/.env.local
+# Fill in: GEMINI_API_KEY, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY, NEXT_PUBLIC_API_URL
 
 # Backend
-cp apps/api/.env.example apps/api/.env
-# Fill in: OPENAI_API_KEY, DATABASE_URL, CLERK_SECRET_KEY
+cp .env.example apps/api/.env
+# Fill in: GEMINI_API_KEY, GROQ_API_KEY, DATABASE_URL, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, FRONTEND_URL
+# Optional: R2_* (Cloudflare R2, private bucket) to keep original files and show photo previews
+# (the API uses the Clerk publishable key to verify the session token the browser sends)
+# Model names are overridable via GEMINI_MODEL, GEMINI_EMBEDDING_MODEL, GROQ_CHAT_MODEL, GROQ_WHISPER_MODEL
 ```
 
 ### 3. Set Up Database
 
 ```bash
-# Create database
+# Create database (or use a Neon connection string in DATABASE_URL)
 createdb griefbridge
 
-# Enable pgvector extension
-psql griefbridge -c "CREATE EXTENSION IF NOT EXISTS vector;"
-
-# Start the API (creates tables on startup)
 cd apps/api
 python -m venv .venv
 .venv\Scripts\activate  # Windows
 pip install -r requirements.txt
+
+# Create the tables. Safe to run on a database the app already created.
+python -m alembic upgrade head
+
+# Start the API
 python -m uvicorn app.main:app --reload --port 8000
 ```
+
+When the data model changes, add a migration instead of editing tables by hand:
+`python -m alembic revision -m "describe the change"`, edit the new file in
+`apps/api/migrations/versions/`, then run `python -m alembic upgrade head`.
+
+### Run the tests
+
+```bash
+cd apps/api
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests use an in-memory SQLite database and replace Gemini, Groq and file storage with
+stand-ins, so they need no keys and no network.
 
 ### 4. Start the Frontend
 
@@ -153,7 +179,7 @@ Three steering files guide every Kiro response:
 - `architecture.md` — data flow, component structure, design decisions
 
 ### Agent Hooks
-- **`lint-on-save`** — PostFileSave: runs ESLint on every TypeScript save
+- **`lint-on-save`** — PostFileSave: runs `next lint` (ESLint) on every TypeScript save
 - **`review-new-file`** — PostFileCreate: agent reviews new files against standards
 - **`ai-tone-check`** — PostFileSave on companion/chat files: reminds agent of empathy guidelines
 
@@ -161,8 +187,13 @@ Three steering files guide every Kiro response:
 - **`grief-companion-agent`** — reviews and tests companion AI prompts for empathy, generates test conversations across emotional states
 - **`estate-analyzer-agent`** — validates document extraction prompts against estate law knowledge
 
-### MCP Integration
-Document processing pipeline connects to OpenAI's APIs (GPT-4o vision, Whisper, embeddings) via the FastAPI backend, extending Kiro's reach into document AI.
+### AI Integration
+Two free-tier providers are used instead of OpenAI (GPT-4o, Whisper, embeddings), so the project needs no paid API account:
+
+- **Google Gemini**: companion chat and memorial chat (Next.js routes), scanned-document text extraction (vision), and embeddings (FastAPI).
+- **Groq**: audio transcription with hosted Whisper, and structured document extraction (classification, entities, dates, amounts, action items) in JSON mode (FastAPI).
+
+Gemini keeps the grief-sensitive conversations and image reading. Groq's free tier limits audio files to 25 MB. Extracted dates and amounts come from an AI model and should be checked against the original document.
 
 ---
 

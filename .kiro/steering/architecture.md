@@ -25,29 +25,39 @@ griefbridge/
 ## Data Flow
 
 ```
-User Browser
-    ↓ HTTPS
-Next.js App (port 3000)
-    ↓ Internal API routes (/api/*)
-    ├── /api/chat → OpenAI GPT-4o (direct, no backend needed)
-    ├── /api/estate → FastAPI proxy → Document AI pipeline
-    └── /api/vault → FastAPI proxy → Memory service + OpenAI
-            ↓
-        FastAPI (port 8000)
-            ├── PostgreSQL (data persistence)
-            └── OpenAI APIs (GPT-4o, Whisper, embeddings)
+User Browser (Clerk session)
+    │
+    ├─► Next.js App (port 3000)
+    │     ├── /api/chat  → Google Gemini (companion chat, direct)
+    │     └── /api/vault → Google Gemini (memorial chat); first asks FastAPI
+    │                      /api/vault/search for the memories relevant to the message
+    │
+    └─► FastAPI (port 8000), called directly by the browser for uploads and data
+          Every request carries `Authorization: Bearer <Clerk session token>`.
+          FastAPI verifies it against Clerk's public keys; the user id comes from the token.
+          ├── PostgreSQL (documents, tasks, memories, embeddings)
+          ├── Cloudflare R2, private bucket (original files, served by signed links; optional)
+          │     uploads are checked by size, extension and file header (file_validation.py)
+          ├── Google Gemini (scanned documents/PDFs OCR, embeddings)
+          └── Groq (audio and video transcription via Whisper, document extraction)
 ```
+
+Uploads go straight to FastAPI instead of through Next.js routes because hosted Next.js
+limits request body size and uploads can be up to 50 MB.
 
 ## Key Decisions
 
 **Why Next.js API routes for chat?**
-The companion chat requires low latency. Routing through FastAPI would add an unnecessary hop. Chat goes directly to OpenAI from the Next.js API route.
+The companion chat requires low latency. Routing through FastAPI would add an unnecessary hop. Chat goes directly to Gemini from the Next.js API route.
 
 **Why FastAPI for documents and memories?**
 Document processing (PDF parsing, file I/O, embeddings, DB writes) is compute-intensive and benefits from Python's ML ecosystem (PyPDF, LangChain). FastAPI handles this async.
 
 **Why Clerk for auth?**
-Clerk provides JWT tokens that can be verified on both Next.js (middleware) and FastAPI (via JWKS). This avoids rolling custom auth and keeps both services stateless.
+Clerk provides JWT tokens that can be verified on both Next.js (middleware) and FastAPI (via JWKS). This avoids rolling custom auth and keeps both services stateless. FastAPI never trusts a user id sent by the client; see `apps/api/app/core/auth.py`.
+
+**Why a private bucket with signed links?**
+Wills, policies and family photos are sensitive. Files are stored under `<user_id>/documents/` and `<user_id>/memories/` and shown through links that expire after an hour.
 
 **Why Turborepo?**
 Shared TypeScript types between frontend and backend documentation. Single `pnpm dev` to run everything. Consistent linting and builds.
@@ -64,4 +74,17 @@ Three main tables:
 - `action_items` — tasks generated from documents
 - `memory_items` — vault memories + embeddings
 
-pgvector extension enables semantic search over memories.
+Tasks with no `document_id` are the default checklist (created once per user); tasks with a
+`document_id` came from an uploaded document.
+
+Schema changes go through Alembic (`apps/api/migrations`). The app's startup `create_all` only
+creates missing tables and never alters existing ones, so it cannot apply a column change; write
+a migration instead. The first migration only creates tables that are missing, so it is safe on a
+database the app already created.
+
+AI output is untrusted. `apps/api/app/services/extraction_schema.py` cleans every extraction
+result before it is saved, and `apps/web/src/app/api/chat/route.ts` enforces the distress rules
+in code (support mode above distress 6, task mode only below 3).
+
+Memory embeddings (768 numbers from Gemini) are stored as JSON and compared in Python. That is
+fine for hundreds of memories; move to pgvector if the vault grows much larger.
