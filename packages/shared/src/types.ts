@@ -139,6 +139,8 @@ export interface Anomaly {
   urgency: "critical" | "high" | "medium";
   relatedDocumentId?: string;
   suggestedAction: string;
+  /** Saved on the server so a dismissed alert stays dismissed. */
+  dismissed?: boolean;
 }
 
 export interface EstateKnowledgeGraph {

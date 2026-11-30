@@ -8,6 +8,8 @@ import type { Anomaly } from "@griefbridge/shared";
 
 interface AnomalyAlertProps {
   anomaly: Anomaly;
+  /** Called when the user closes the alert; the page saves it so it stays dismissed. */
+  onDismiss?: () => void;
 }
 
 const urgencyConfig = {
@@ -28,9 +30,10 @@ const urgencyConfig = {
   },
 };
 
-export function AnomalyAlert({ anomaly }: AnomalyAlertProps) {
+export function AnomalyAlert({ anomaly, onDismiss }: AnomalyAlertProps) {
   const [dismissed, setDismissed] = useState(false);
-  const config = urgencyConfig[anomaly.urgency];
+  // Older saved data can hold an urgency this component has no style for; never crash on it.
+  const config = urgencyConfig[anomaly.urgency] ?? urgencyConfig.medium;
 
   if (dismissed) return null;
 
@@ -55,7 +58,11 @@ export function AnomalyAlert({ anomaly }: AnomalyAlertProps) {
         </p>
       </div>
       <button
-        onClick={() => setDismissed(true)}
+        onClick={() => {
+          setDismissed(true);
+          onDismiss?.();
+        }}
+        aria-label="Dismiss alert"
         className="text-muted-foreground hover:text-foreground"
       >
         <X className="w-4 h-4" />
