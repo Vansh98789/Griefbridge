@@ -8,7 +8,7 @@ This spec covers the three core panels and their AI integrations.
 
 **Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-105 (the letter drafter, profile, deadlines, notifications, dashboard, playing memories back, and settings with export and removal) are implemented in code on the same terms.
 
-Features still to build: crisis-resource wording at high distress (a wording decision) and a distress check in the memorial chat. Saved conversations (REQ-140 to REQ-146) are implemented in code on the same terms, with privacy defaults chosen conservatively (off until turned on) that the owner should review. Estate insights (REQ-120 to REQ-125) and Companion context (REQ-130 to REQ-133) are implemented in code on the same terms. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
+Features still to build: none planned. Crisis support (REQ-150 to REQ-153) is implemented with generic wording that the owner should review and may want to extend with region-specific numbers. Saved conversations (REQ-140 to REQ-146) are implemented in code on the same terms, with privacy defaults chosen conservatively (off until turned on) that the owner should review. Estate insights (REQ-120 to REQ-125) and Companion context (REQ-130 to REQ-133) are implemented in code on the same terms. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -126,6 +126,13 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-144: Turning saving off stops saving and hides what was saved but does not delete it, and Settings says so. "Delete what's saved" (with a confirmation) deletes every saved message and can be repeated
 - [ ] REQ-145: Saved messages are included in "Download everything" (`conversations`) and removed, together with the person's choice, by "Remove everything" (reported as `removed.conversations`)
 - [ ] REQ-146: Settings shall say that while saving is on, earlier messages are sent to Gemini again as the conversation continues
+
+### Crisis Support
+
+- [ ] REQ-150: The Companion shall add a gentle pointer to real support to its reply, in code and whatever the AI wrote, in two cases. When the person's message suggests they may harm themselves (checked with a word list, so it does not depend on the AI rating the message), the urgent note is added. When the AI rates distress at 9 or above without such words, the gentle note is added. Lower distress adds nothing
+- [ ] REQ-151: When the urgent note is added, the distress level is raised to at least 9 and the mode is support. The note is never added twice to one reply, and what the AI wrote is never changed or removed
+- [ ] REQ-152: The memorial chat shall do the same for messages that suggest self-harm: the urgent note is added to the reply, and the AI is told not to speak as the person they lost, not to encourage the person to join them, to stay brief and warm, and to encourage reaching out to someone they trust
+- [ ] REQ-153: The notes name no phone numbers, because the right ones depend on where a person lives. They use no clinical wording and nothing that sounds like paperwork, and they live in one place (`apps/web/src/lib/companion-rules.ts`) so the owner can change the wording or add region-specific numbers there
 
 ### Task Checklist
 
