@@ -122,10 +122,15 @@ export interface ActionItem {
   priority: "critical" | "high" | "medium" | "low";
   timeline: "week1" | "month1" | "month3" | "month6" | "year1";
   completed: boolean;
-  dueDate?: string;
+  /** Calendar date, "YYYY-MM-DD", or null when the task has no date. */
+  dueDate?: string | null;
+  /** Where the date came from: stated in a document, suggested from the date of passing, or set by the user. */
+  dueSource?: DueSource | null;
   legalContext?: string;
   sourceDocumentId?: string;
 }
+
+export type DueSource = "document" | "suggested" | "manual";
 
 export type TaskCategory =
   | "financial"
@@ -196,6 +201,36 @@ export interface MemorialMessage {
   content: string;
   timestamp: string;
   sourceMemories?: string[]; // IDs of memories used to generate response
+}
+
+// ---- Notifications & dashboard ----
+export interface AppNotification {
+  /** Stable id used to dismiss it. Changes if the situation changes (e.g. a date moves). */
+  key: string;
+  kind: "task_soon" | "task_past" | "alert";
+  /** "attention" is for things worth a look soon; "gentle" is for lower-key reminders. */
+  severity: "attention" | "gentle";
+  title: string;
+  body: string;
+  /** Where in the app to go to deal with it. */
+  href: string;
+}
+
+export interface DashboardAlert {
+  documentId: string;
+  fileName: string;
+  index: number;
+  description: string;
+  urgency: "critical" | "high" | "medium";
+  suggestedAction: string;
+}
+
+export interface DashboardSummary {
+  documents: number;
+  memories: number;
+  tasks: { total: number; completed: number; overdue: number; dueSoon: number };
+  nextUp: ActionItem[];
+  alerts: { count: number; top: DashboardAlert[] };
 }
 
 // ---- API Response Types ----

@@ -5,12 +5,24 @@ import { CheckCircle, Circle, Clock, Info } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { TASK_TIMELINES } from "@griefbridge/shared";
+import { describeDue, type DueTone } from "@/lib/dates";
 import type { ActionItem } from "@griefbridge/shared";
 
 interface TaskCardProps {
   task: ActionItem;
   onToggle: (id: string) => void;
+  /** The user's local date, YYYY-MM-DD, used to word the due date. */
+  today: string;
+  /** Change a task's date; pass null to go back to the suggested date. */
+  onDueDateChange?: (id: string, dueDate: string | null) => void | Promise<void>;
 }
+
+const dueToneClass: Record<DueTone, string> = {
+  none: "text-muted-foreground",
+  normal: "text-muted-foreground",
+  soon: "text-candle-300",
+  past: "text-orange-300",
+};
 
 const priorityConfig = {
   critical: {
@@ -35,9 +47,10 @@ const priorityConfig = {
   },
 };
 
-export function TaskCard({ task, onToggle }: TaskCardProps) {
+export function TaskCard({ task, onToggle, today, onDueDateChange }: TaskCardProps) {
   const [expanded, setExpanded] = useState(false);
   const config = priorityConfig[task.priority];
+  const due = describeDue(task, today);
 
   return (
     <motion.div
@@ -103,6 +116,9 @@ export function TaskCard({ task, onToggle }: TaskCardProps) {
                 {task.category.replace("_", " ")}
               </span>
             </div>
+            {due.text && (
+              <p className={cn("text-xs mt-1.5", dueToneClass[due.tone])}>{due.text}</p>
+            )}
 
             {/* Expanded details */}
             {expanded && (
@@ -115,6 +131,33 @@ export function TaskCard({ task, onToggle }: TaskCardProps) {
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {task.description}
                 </p>
+                {onDueDateChange && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label htmlFor={`due-${task.id}`} className="text-xs text-muted-foreground">
+                      {task.dueDate ? "Change the date" : "Set a date"}
+                    </label>
+                    <input
+                      id={`due-${task.id}`}
+                      type="date"
+                      value={task.dueDate ?? ""}
+                      min="1900-01-01"
+                      max="2100-12-31"
+                      onChange={(e) => {
+                        if (e.target.value) onDueDateChange(task.id, e.target.value);
+                      }}
+                      className="bg-card border border-border rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-candle-400/50"
+                    />
+                    {task.dueSource && task.dueSource !== "suggested" && (
+                      <button
+                        type="button"
+                        onClick={() => onDueDateChange(task.id, null)}
+                        className="text-xs text-candle-400 hover:text-candle-300"
+                      >
+                        Use the suggested date
+                      </button>
+                    )}
+                  </div>
+                )}
                 {task.legalContext && (
                   <div className="bg-memorial-500/10 rounded-lg p-3 border border-memorial-400/20">
                     <p className="text-xs text-memorial-300 font-medium mb-1">

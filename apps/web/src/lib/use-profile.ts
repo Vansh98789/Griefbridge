@@ -49,9 +49,4 @@ export function useProfile() {
   return { profile, loaded, save };
 }
 
-/** Today's date as YYYY-MM-DD in the user's own timezone (for a date input's max). */
-export function localDateString(date = new Date()): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
+
