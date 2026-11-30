@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import get_current_user_id
 from app.core.database import get_db
 from app.models.profile import UserProfile
+from app.services.deadlines import refresh_suggested_due_dates
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -87,5 +88,9 @@ async def save_profile(
     profile.loved_one_name = body.lovedOneName
     profile.relationship = body.relationship
     profile.date_of_passing = body.dateOfPassing
+
+    # Suggested due dates follow the date of passing. Dates the user set, or that a document
+    # states, are left alone.
+    await refresh_suggested_due_dates(db, user_id, body.dateOfPassing)
     await db.commit()
     return {"profile": _to_dict(profile)}
