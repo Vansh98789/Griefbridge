@@ -249,7 +249,7 @@ async def test_deleting_the_account_clears_usage_and_does_not_report_it(client, 
     response = await client.post("/api/account/delete", json={"confirm": "DELETE"})
     assert response.status_code == 200
     assert set(response.json()["removed"]) == {
-        "drafts", "tasks", "documents", "memories", "profile", "dismissedNotifications", "files",
+        "drafts", "tasks", "documents", "memories", "profile", "conversations", "dismissedNotifications", "files",
     }
     assert await event_count(engine, "user_A") == 0
     assert (await consume(client)).status_code == 200

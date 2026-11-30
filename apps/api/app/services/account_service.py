@@ -16,12 +16,13 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.draft import TaskDraft
+from app.models.conversation import CompanionMessage, UserPreference
 from app.models.estate import ActionItem, EstateDocument
 from app.models.memory import MemoryItem
 from app.models.notification import NotificationDismissal
 from app.models.profile import UserProfile
 from app.models.usage import UsageEvent
-from app.services import storage_service
+from app.services import conversation_service, storage_service
 from app.services.task_service import action_item_to_dict
 
 EXPORT_FORMAT = "griefbridge-export-v1"
@@ -94,6 +95,7 @@ async def export_user_data(db: AsyncSession, user_id: str) -> dict[str, Any]:
             }
             for draft in drafts
         ],
+        "conversations": await conversation_service.all_messages(db, user_id),
         "memories": [
             {
                 "id": str(memory.id),
@@ -139,10 +141,13 @@ async def delete_user_data(db: AsyncSession, user_id: str) -> dict[str, int]:
         ("documents", EstateDocument),
         ("memories", MemoryItem),
         ("profile", UserProfile),
+        ("conversations", CompanionMessage),
         ("dismissedNotifications", NotificationDismissal),
     ):
         result = await db.execute(delete(model).where(model.user_id == user_id))
         removed[label] = result.rowcount or 0
+    # A person's own choices about their data go too (not reported: they are settings, not content).
+    await db.execute(delete(UserPreference).where(UserPreference.user_id == user_id))
     # Fair-use counters are not the person's content, so they are cleared without being reported.
     await db.execute(delete(UsageEvent).where(UsageEvent.user_id == user_id))
     await db.commit()

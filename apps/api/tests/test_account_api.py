@@ -38,7 +38,7 @@ async def export(client):
 async def test_exporting_an_empty_account_gives_an_empty_but_valid_file(client):
     data = (await export(client)).json()
     assert data["format"] == "griefbridge-export-v1" and data["exportedAt"]
-    assert data["profile"] is None
+    assert data["profile"] is None and data["conversations"] == []
     assert data["documents"] == [] and data["tasks"] == [] and data["drafts"] == [] and data["memories"] == []
 
 
@@ -90,7 +90,7 @@ async def test_the_export_never_includes_another_users_data(client, fake_ai, let
     await fill_account(client, fake_ai, letters)
     current_user["id"] = "user_B"
     data = (await export(client)).json()
-    assert data["profile"] is None and data["documents"] == [] and data["memories"] == [] and data["drafts"] == []
+    assert data["profile"] is None and data["conversations"] == [] and data["documents"] == [] and data["memories"] == [] and data["drafts"] == []
 
 
 # ---------- delete everything ----------
@@ -110,7 +110,7 @@ async def test_deleting_removes_everything_including_the_stored_files(client, fa
     response = await client.post("/api/account/delete", json={"confirm": "DELETE"})
     assert response.status_code == 200
     assert response.json() == {"success": True, "removed": {
-        "drafts": 1, "tasks": 9, "documents": 1, "memories": 2, "profile": 1, "dismissedNotifications": 1, "files": 3}}
+        "drafts": 1, "tasks": 9, "documents": 1, "memories": 2, "profile": 1, "conversations": 0, "dismissedNotifications": 1, "files": 3}}
 
     assert stored_files == {}
     assert (await client.get("/api/profile")).json() == {"profile": None}
@@ -132,7 +132,7 @@ async def test_deleting_an_empty_account_and_deleting_twice_are_both_fine(client
     second = await client.post("/api/account/delete", json={"confirm": "DELETE"})
     assert first.status_code == second.status_code == 200
     assert second.json()["removed"] == {"drafts": 0, "tasks": 0, "documents": 0, "memories": 0,
-                                        "profile": 0, "dismissedNotifications": 0, "files": 0}
+                                        "profile": 0, "conversations": 0, "dismissedNotifications": 0, "files": 0}
 
 
 async def test_deleting_one_account_leaves_everyone_elses_untouched(client, fake_ai, letters, current_user):
