@@ -96,6 +96,10 @@ Companion messages in `companion_messages` only when the person's `user_preferen
 so (checked on the server, not just in the browser), keeps the latest 500, and returns the latest
 50 when the page opens. The Companion page saves each exchange after the reply. Anything that
 stores more of a person's words must be added to export, removal and the Settings page together.
+Crisis support: `apps/web/src/lib/companion-rules.ts` holds the word list for self-harm language
+and the two support notes. The Companion route appends a note in code after the mode rules, and the
+memorial chat route appends the urgent note and tells the AI not to speak as the person they lost.
+Keep it in code: it must not depend on the AI rating a message correctly.
 Companion context: `apps/web/src/lib/companion-context.ts` adds saved memories (only when the
 message is about remembering) and open task titles (only when it is about practical matters) to the
 Companion's prompt. Each is fetched from the API on demand, trimmed, cleaned and left out if the

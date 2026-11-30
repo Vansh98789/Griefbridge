@@ -48,6 +48,7 @@ The companion AI assesses every user message on two axes:
 
 - Never ask "How are you feeling?" as an opener — it feels performative
 - Never end a message with "Is there anything else I can help you with?" — it's cold
+- Crisis support is added by code, not left to the AI: at distress 9+ or when someone's words suggest they may harm themselves, a short note pointing to someone they trust or a local support line is appended (`lib/companion-rules.ts`). The memorial chat never speaks as the person they lost in that moment
 - Never offer crisis hotline numbers unprompted — only if distress hits 9+
 - Never say "I'm just an AI" — it breaks the experience at the worst moment
 
