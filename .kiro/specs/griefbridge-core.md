@@ -8,7 +8,7 @@ This spec covers the three core panels and their AI integrations.
 
 **Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-105 (the letter drafter, profile, deadlines, notifications, dashboard, playing memories back, and settings with export and removal) are implemented in code on the same terms.
 
-Features still to build: estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates) and the companion extras listed below. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
+Features still to build: the companion extras listed below. Estate insights (REQ-120 to REQ-125) are implemented in code on the same terms. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -100,6 +100,15 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-113: The Companion and memorial chat call Gemini from the web app, so they count each message with the API (`POST /api/usage/consume`, kind `chat`) before calling Gemini. If the counter cannot be reached, times out (1.5 s) or fails, the message goes through: a counter problem never blocks someone from the Companion. A refused message appears in the chat as a gentle reply
 - [ ] REQ-114: Settings shall show, under "Fair use", how much of each shown allowance was used in the last 24 hours (`GET /api/usage`)
 - [ ] REQ-115: `USAGE_LIMITS_ENABLED` (default true) switches the limits off, and `USAGE_LIMIT_MULTIPLIER` (default 1.0) scales every allowance. Old usage records are removed as new ones are written, and "Remove everything" clears them without listing them
+
+### Estate Insights
+
+- [ ] REQ-120: `GET /api/estate/insights` shall look across all of the user's documents and report four things, worked out from data already extracted and saved. It shall not call an AI service or send anything new anywhere (`apps/api/app/services/estate_insights.py`)
+- [ ] REQ-121: Ending dates: an important date whose label is about ending (expires, renews, lapses, matures, valid until, terminates, cancels) shall be reported when it is within 60 days, and remembered for a year after it passes. Dates that are not about something ending, are unreadable, or are far off are ignored. Dates coming up in 60 days also appear in the notification bell, and can be closed there
+- [ ] REQ-122: Connections: a person or organisation named in two or more documents shall be listed with the documents it appears in. Names are compared without punctuation, capitals or company endings ("Acme Insurance, Inc." and "ACME insurance" are the same)
+- [ ] REQ-123: Possible duplicates: documents shall be reported when their saved text is identical, or when they have the same type and the same file name once copy markers such as "(1)" or "- copy" are removed. Statements for different years shall not be reported as duplicates
+- [ ] REQ-124: Papers that may be missing shall be suggested only once at least one document has been read: a will when none was uploaded, and a deed, a policy or a bank statement when another document mentions a property, policy or account but no document of that kind exists. Wording shall say "may" and never demand or alarm
+- [ ] REQ-125: Suggestions about missing papers and possible duplicates can be closed ("Not needed", "They're different") and stay closed. They are stored with the existing notification dismissals under keys beginning `insight:`, so no new table is needed. The Estate page shows all four under "Worth a gentle look", and shows nothing when there is nothing to say
 
 ### Task Checklist
 
