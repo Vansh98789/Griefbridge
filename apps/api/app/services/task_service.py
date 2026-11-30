@@ -19,6 +19,7 @@ from app.services.deadlines import (
     suggested_due_date,
     to_datetime,
 )
+from app.services.letter_service import LETTER_CATEGORIES
 from app.services.extraction_schema import (  # noqa: F401  (re-exported for callers)
     MAX_TASKS_PER_DOCUMENT,
     VALID_CATEGORIES,
@@ -167,6 +168,8 @@ def action_item_to_dict(task: ActionItem) -> dict[str, Any]:
         "completed": bool(task.completed),
         "dueDate": task.due_date.date().isoformat() if task.due_date else None,
         "dueSource": task.due_source if task.due_date else None,
+        # Tasks that mean contacting an institution can have a letter drafted for them.
+        "canDraft": task.category in LETTER_CATEGORIES,
         "legalContext": task.legal_context,
         "sourceDocumentId": str(task.document_id) if task.document_id else None,
     }

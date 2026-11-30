@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.auth import get_current_user_id
 from app.core.config import settings
 from app.core.database import Base, get_db
-from app.routers import dashboard, estate, notifications, profile, vault
+from app.routers import dashboard, drafts, estate, notifications, profile, vault
 from app.services import document_processor as dp
 from app.services import storage_service
 
@@ -50,6 +50,7 @@ async def client(engine, current_user):
 
     app = FastAPI()
     app.include_router(estate.router)
+    app.include_router(drafts.router)
     app.include_router(vault.router)
     app.include_router(profile.router)
     app.include_router(notifications.router)
