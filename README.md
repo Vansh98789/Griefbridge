@@ -122,6 +122,9 @@ cp .env.example apps/api/.env
 # is sent to improve its products, so keep it as "free" (the default) unless you have switched.
 # (the API uses the Clerk publishable key to verify the session token the browser sends)
 # Model names are overridable via GEMINI_MODEL, GEMINI_EMBEDDING_MODEL, GROQ_CHAT_MODEL, GROQ_WHISPER_MODEL
+# Fair use: each person has generous per-minute and per-day allowances for AI actions (so one person
+# cannot use up the free-tier quota for everyone). USAGE_LIMITS_ENABLED=false turns them off and
+# USAGE_LIMIT_MULTIPLIER=2 doubles them. This needs the 0005 migration (python -m alembic upgrade head).
 ```
 
 ### 3. Set Up Database

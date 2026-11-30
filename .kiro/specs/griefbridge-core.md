@@ -8,7 +8,7 @@ This spec covers the three core panels and their AI integrations.
 
 **Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-105 (the letter drafter, profile, deadlines, notifications, dashboard, playing memories back, and settings with export and removal) are implemented in code on the same terms.
 
-Features still to build: estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates), limits on how much one person can ask of the AI services, and the companion extras listed below.
+Features still to build: estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates) and the companion extras listed below. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -91,6 +91,15 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-103: The page shall say plainly which service receives what (Google Gemini, Groq, Clerk, the database, file storage). For Gemini it shall follow the plan in use (`NEXT_PUBLIC_GEMINI_TIER`, free by default): on the free plan it says that, under Google's terms, what is sent can be used to improve Google's products and people may read it
 - [ ] REQ-104: Neither the Settings page nor the landing page shall promise anything the service cannot guarantee (for example "we never share your data" or specific encryption claims)
 - [ ] REQ-105: The page shall state exactly what the AI does and does not get: the date of passing is never sent to an AI service; in a letter the loved one's name is not sent either; the name and relationship are shared with the Companion and memorial chat so they can speak with care
+
+### Fair Use Limits
+
+- [ ] REQ-110: Each person shall have a per-minute and a per-day allowance for each AI-backed action, counted from `usage_events` rows so it holds across restarts and across the web app and the API. The allowances are: conversation messages 12 / 300, documents 5 / 30, memories 10 / 100, letter drafts 5 / 20, memory searches 30 / 600 and note edits 20 / 100 (the last two are internal and not shown to people)
+- [ ] REQ-111: The check shall run before any AI is called, so a refused request costs no AI quota and saves nothing. A use counts even if the AI call then fails, which stops a retry loop from draining the quota. Reading things (lists, tasks, notifications, the dashboard) is never limited
+- [ ] REQ-112: A refused request shall answer 429 with a `Retry-After` header and a calm message that says when the limit lifts and never blames the person. The conversation's daily message adds a gentle suggestion to reach out to someone they trust or a local support line (no phone numbers)
+- [ ] REQ-113: The Companion and memorial chat call Gemini from the web app, so they count each message with the API (`POST /api/usage/consume`, kind `chat`) before calling Gemini. If the counter cannot be reached, times out (1.5 s) or fails, the message goes through: a counter problem never blocks someone from the Companion. A refused message appears in the chat as a gentle reply
+- [ ] REQ-114: Settings shall show, under "Fair use", how much of each shown allowance was used in the last 24 hours (`GET /api/usage`)
+- [ ] REQ-115: `USAGE_LIMITS_ENABLED` (default true) switches the limits off, and `USAGE_LIMIT_MULTIPLIER` (default 1.0) scales every allowance. Old usage records are removed as new ones are written, and "Remove everything" clears them without listing them
 
 ### Task Checklist
 
