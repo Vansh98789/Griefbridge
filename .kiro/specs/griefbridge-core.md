@@ -8,7 +8,7 @@ This spec covers the three core panels and their AI integrations.
 
 **Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-105 (the letter drafter, profile, deadlines, notifications, dashboard, playing memories back, and settings with export and removal) are implemented in code on the same terms.
 
-Features still to build: saved conversations (a privacy decision), crisis-resource wording at high distress (wording decision) and a distress check in the memorial chat. Estate insights (REQ-120 to REQ-125) and Companion context (REQ-130 to REQ-133) are implemented in code on the same terms. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
+Features still to build: crisis-resource wording at high distress (a wording decision) and a distress check in the memorial chat. Saved conversations (REQ-140 to REQ-146) are implemented in code on the same terms, with privacy defaults chosen conservatively (off until turned on) that the owner should review. Estate insights (REQ-120 to REQ-125) and Companion context (REQ-130 to REQ-133) are implemented in code on the same terms. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -116,6 +116,16 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-131: Task awareness: only when a message is about practical matters, the Companion shall be given the titles of up to 3 open tasks (the dashboard's "next up"). It is told it may mention at most one, gently and only when distress is below 3, never as a demand or deadline. The rule that blocks task talk above distress 6 is unchanged and still enforced in code
 - [ ] REQ-132: Both lookups shall be optional: if the person is signed out of the API, it errors or it takes more than 4 seconds, the reply is written without that context. The memorial chat uses the same memory lookup. Text taken from saved memories and tasks is stripped of line breaks, control characters, backticks and backslashes before it goes into a prompt
 - [ ] REQ-133: The Settings page shall say that a few saved memories (only when the person talks about remembering) and the titles of a few open tasks (only when they ask about practical matters) are sent to Gemini
+
+### Saved Conversations
+
+- [ ] REQ-140: Keeping the Companion conversation shall be OFF until the person turns it on in Settings ("Keep my conversation"). The server enforces it: a request to save while it is off stores nothing and answers `saved: 0`
+- [ ] REQ-141: When it is on, each exchange (the person's message and the Companion's reply) is saved (`POST /api/conversations/messages`, at most 4 messages of at most 4000 characters, roles `user` or `assistant`). For the Companion's replies only, the detected emotion, distress level and mode are saved too, so the page looks the same when reopened
+- [ ] REQ-142: When the Companion page opens with saving on, the latest 50 saved messages are brought back after the greeting, and the detected-emotion indicator shows what was last detected. With saving off, nothing is shown and the conversation starts fresh. The page says whether the conversation is being kept, with a link to Settings
+- [ ] REQ-143: Only the latest 500 saved messages are kept per person; older ones are removed as new ones are saved
+- [ ] REQ-144: Turning saving off stops saving and hides what was saved but does not delete it, and Settings says so. "Delete what's saved" (with a confirmation) deletes every saved message and can be repeated
+- [ ] REQ-145: Saved messages are included in "Download everything" (`conversations`) and removed, together with the person's choice, by "Remove everything" (reported as `removed.conversations`)
+- [ ] REQ-146: Settings shall say that while saving is on, earlier messages are sent to Gemini again as the conversation continues
 
 ### Task Checklist
 
