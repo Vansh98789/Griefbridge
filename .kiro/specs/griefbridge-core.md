@@ -6,9 +6,9 @@ GriefBridge is an AI-powered platform that helps people navigate the death of a 
 
 This spec covers the three core panels and their AI integrations.
 
-**Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-095 (the letter drafter, profile, deadlines, notifications, dashboard and playing memories back) are implemented in code on the same terms.
+**Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-105 (the letter drafter, profile, deadlines, notifications, dashboard, playing memories back, and settings with export and removal) are implemented in code on the same terms.
 
-Features still to build: estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates), a settings page with data export and delete, and the companion extras listed below.
+Features still to build: estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates), limits on how much one person can ask of the AI services, and the companion extras listed below.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -82,6 +82,15 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-093: Links to stored files expire after about an hour. If a file fails to load, the viewer shall ask for fresh links once and retry. If it still fails, it shall say so kindly and offer "Open the original" (for example, some browsers cannot play .mov video)
 - [ ] REQ-094: A memory with no stored file (storage not set up, or saved before files were kept) shall still open and show its details, with a plain note that the original wasn't kept
 - [ ] REQ-095: The viewer shall be usable with a keyboard and a screen reader: it takes focus when opened, returns focus to what opened it when closed, and every control has a label
+
+### Settings, Export and Removal
+
+- [ ] REQ-100: A Settings page, reachable from the sidebar, shall show where the user's information goes, let them download a copy of it, and let them remove all of it
+- [ ] REQ-101: "Download everything" shall give one JSON file (`GET /api/account/export`) containing the profile, documents and what was read from them, tasks, drafts, and the notes and transcripts of memories, with links to the original files. It leaves out search data and internal ids, links expire after about an hour (and the file says so), and the response is marked `no-store` so nothing keeps a copy
+- [ ] REQ-102: "Remove everything" (`POST /api/account/delete`) shall need the exact word DELETE, typed by the user and checked again by the server. It removes the stored files first; if any file cannot be removed, nothing at all is deleted and the user is asked to try again. Only then are the database rows removed, in one step. It is safe to repeat. Closing the sign-in account itself is done through Clerk's "Manage account"
+- [ ] REQ-103: The page shall say plainly which service receives what (Google Gemini, Groq, Clerk, the database, file storage). For Gemini it shall follow the plan in use (`NEXT_PUBLIC_GEMINI_TIER`, free by default): on the free plan it says that, under Google's terms, what is sent can be used to improve Google's products and people may read it
+- [ ] REQ-104: Neither the Settings page nor the landing page shall promise anything the service cannot guarantee (for example "we never share your data" or specific encryption claims)
+- [ ] REQ-105: The page shall state exactly what the AI does and does not get: the date of passing is never sent to an AI service; in a letter the loved one's name is not sent either; the name and relationship are shared with the Companion and memorial chat so they can speak with care
 
 ### Task Checklist
 

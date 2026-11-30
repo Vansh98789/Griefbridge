@@ -203,11 +203,12 @@ export default function LandingPage() {
       <section className="relative z-10 px-6 pb-16 max-w-2xl mx-auto text-center">
         <div className="glass-card rounded-2xl p-8">
           <Shield className="w-8 h-8 text-candle-400 mx-auto mb-4" />
-          <h3 className="font-serif text-xl mb-3">Your privacy is sacred</h3>
+          <h3 className="font-serif text-xl mb-3">Your story stays yours</h3>
           <p className="text-muted-foreground text-sm leading-relaxed">
-            Your documents, memories, and conversations are encrypted at rest and
-            in transit. We never share your data with third parties. Your grief is
-            yours — we are only here to help you carry it.
+            You can download a copy of everything you share, or remove it all, at any time from
+            Settings. To read your documents and reply to you, GriefBridge uses AI services, and
+            once you sign in, Settings tells you plainly what goes to which service. Your grief
+            is yours — we are only here to help you carry it.
           </p>
         </div>
       </section>

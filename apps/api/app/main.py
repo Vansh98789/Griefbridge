@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.core.database import init_db
-from app.routers import dashboard, drafts, estate, health, notifications, profile, vault
+from app.routers import account, dashboard, drafts, estate, health, notifications, profile, vault
 
 
 @asynccontextmanager
@@ -48,6 +48,7 @@ app.include_router(vault.router)
 app.include_router(profile.router)
 app.include_router(notifications.router)
 app.include_router(dashboard.router)
+app.include_router(account.router)
 
 
 if __name__ == "__main__":
