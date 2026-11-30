@@ -3,7 +3,14 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { Download, Gauge, Settings as SettingsIcon, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  Download,
+  Gauge,
+  MessageCircleHeart,
+  Settings as SettingsIcon,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import type { UsageResponse } from "@griefbridge/shared";
 import { Button } from "@/components/ui/button";
 import { readApiError, useApi } from "@/lib/use-api";
@@ -25,6 +32,7 @@ interface Removed {
   memories: number;
   tasks: number;
   drafts: number;
+  conversations: number;
   files: number;
 }
 
@@ -56,6 +64,64 @@ export default function SettingsPage() {
       cancelled = true;
     };
   }, [api]);
+
+  const [kept, setKept] = useState<{ enabled: boolean; savedCount: number } | null>(null);
+  const [keptBusy, setKeptBusy] = useState(false);
+  const [keptError, setKeptError] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await api("/api/conversations");
+        if (!response.ok) throw new Error(await readApiError(response));
+        const data = await response.json();
+        if (!cancelled) setKept({ enabled: !!data.enabled, savedCount: data.savedCount ?? 0 });
+      } catch (err) {
+        console.error("Failed to load conversation setting:", err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
+
+  const changeKeeping = async (enabled: boolean) => {
+    setKeptBusy(true);
+    setKeptError(null);
+    try {
+      const response = await api("/api/conversations/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled }),
+      });
+      if (!response.ok) throw new Error(await readApiError(response));
+      const data = await response.json();
+      setKept({ enabled: !!data.enabled, savedCount: data.savedCount ?? 0 });
+    } catch (err) {
+      console.error("Failed to change conversation setting:", err);
+      setKeptError(err instanceof Error ? err.message : "We couldn't save that change just now.");
+    } finally {
+      setKeptBusy(false);
+    }
+  };
+
+  const clearKept = async () => {
+    setKeptBusy(true);
+    setKeptError(null);
+    try {
+      const response = await api("/api/conversations", { method: "DELETE" });
+      if (!response.ok) throw new Error(await readApiError(response));
+      setKept((prev) => (prev ? { ...prev, savedCount: 0 } : prev));
+      setConfirmClear(false);
+    } catch (err) {
+      console.error("Failed to delete saved conversation:", err);
+      setKeptError(err instanceof Error ? err.message : "We couldn't delete that just now.");
+    } finally {
+      setKeptBusy(false);
+    }
+  };
 
   const [downloading, setDownloading] = useState(false);
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null);
@@ -185,6 +251,69 @@ export default function SettingsPage() {
         </div>
       </section>
 
+      {/* Keeping the conversation */}
+      {kept && (
+        <section className="glass-card rounded-2xl p-6">
+          <h2 className="font-serif text-lg font-semibold mb-2 flex items-center gap-2">
+            <MessageCircleHeart className="w-5 h-5 text-candle-400" />
+            Keep my conversation
+          </h2>
+          <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+            When this is on, your conversation with the Companion is saved so you can come back to
+            it later. It&apos;s off unless you turn it on. While it&apos;s on, earlier messages are
+            sent to Google Gemini again as the conversation continues, just like the messages on
+            your screen are today. Turning it off stops saving, and what was already saved stays
+            until you delete it here.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="outline"
+              onClick={() => changeKeeping(!kept.enabled)}
+              disabled={keptBusy}
+              aria-pressed={kept.enabled}
+            >
+              {kept.enabled ? "Stop keeping my conversation" : "Keep my conversation"}
+            </Button>
+            <span role="status" className="text-xs text-muted-foreground">
+              {kept.enabled ? "On." : "Off."}{" "}
+              {kept.savedCount > 0 ? `${plural(kept.savedCount, "message is", "messages are")} saved.` : "Nothing is saved."}
+            </span>
+          </div>
+          {kept.savedCount > 0 &&
+            (confirmClear ? (
+              <div role="alertdialog" aria-label="Confirm deleting the saved conversation" className="mt-4 flex flex-wrap items-center gap-3">
+                <span className="text-sm text-muted-foreground">
+                  Delete everything saved from the Companion? This can&apos;t be undone.
+                </span>
+                <Button
+                  onClick={clearKept}
+                  disabled={keptBusy}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  Yes, delete it
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirmClear(false)} disabled={keptBusy}>
+                  Keep it
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="ghost"
+                onClick={() => setConfirmClear(true)}
+                className="mt-3 text-red-300 hover:bg-red-500/10"
+              >
+                <Trash2 className="w-4 h-4 mr-2" />
+                Delete what&apos;s saved
+              </Button>
+            ))}
+          {keptError && (
+            <p role="alert" className="text-sm text-red-300 mt-3">
+              {keptError}
+            </p>
+          )}
+        </section>
+      )}
+
       {/* Fair use */}
       {usage?.enabled && (
         <section className="glass-card rounded-2xl p-6">
@@ -243,7 +372,7 @@ export default function SettingsPage() {
             <p className="mb-2">
               Everything has been removed: {plural(removed.documents, "document", "documents")},{" "}
               {plural(removed.memories, "memory", "memories")}, {plural(removed.tasks, "task", "tasks")},{" "}
-              {plural(removed.drafts, "draft", "drafts")} and {plural(removed.files, "stored file", "stored files")}.
+              {plural(removed.drafts, "draft", "drafts")}, {plural(removed.conversations ?? 0, "saved message", "saved messages")} and {plural(removed.files, "stored file", "stored files")}.
             </p>
             <p>
               Take all the time you need.{" "}
@@ -256,7 +385,7 @@ export default function SettingsPage() {
         ) : !removeOpen ? (
           <>
             <p className="text-sm text-muted-foreground mb-4 leading-relaxed">
-              This removes every document, memory, task, draft and detail you&apos;ve saved, along
+              This removes every document, memory, task, draft, saved conversation and detail you&apos;ve saved, along
               with the stored files. It can&apos;t be undone, so you may want to download a copy first.
             </p>
             <Button

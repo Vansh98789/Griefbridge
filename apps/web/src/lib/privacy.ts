@@ -34,6 +34,7 @@ export function dataRecipients(tier: GeminiTier): DataRecipient[] {
         "Short pieces of the text saved with your memories, so they can be searched",
         "A few of your saved memories, only when you talk about remembering",
         "The titles of a few open tasks, only when you ask about practical matters",
+        "Earlier Companion messages, if you turn on keeping your conversation (they are sent again as it continues)",
       ],
       note:
         tier === "paid"
