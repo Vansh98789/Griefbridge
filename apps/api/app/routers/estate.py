@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete, select
 from app.core.auth import get_current_user_id
 from app.core.database import get_db
+from app.core.usage import limit_usage
 from app.core.config import settings
 from app.models.draft import TaskDraft
 from app.models.estate import EstateDocument, ActionItem
@@ -68,7 +69,7 @@ def _document_to_dict(doc: EstateDocument) -> dict:
     }
 
 
-@router.post("/upload")
+@router.post("/upload", dependencies=[Depends(limit_usage("estate_upload"))])
 async def upload_document(
     file: UploadFile = File(...),
     user_id: str = Depends(get_current_user_id),

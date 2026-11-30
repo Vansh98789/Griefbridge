@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     # Upload limits
     MAX_FILE_SIZE_MB: int = 50
 
+    # Fair use: how much one person can ask of the AI services (see app/services/usage_service.py).
+    # The limits protect the free-tier quotas for everyone. Set USAGE_LIMITS_ENABLED=false to
+    # switch them off, or USAGE_LIMIT_MULTIPLIER (for example 2 or 0.5) to scale them all.
+    USAGE_LIMITS_ENABLED: bool = True
+    USAGE_LIMIT_MULTIPLIER: float = 1.0
+
     class Config:
         env_file = ".env"
         case_sensitive = True

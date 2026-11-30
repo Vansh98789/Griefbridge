@@ -14,6 +14,7 @@ import app.models.memory  # noqa: F401
 import app.models.profile  # noqa: F401
 import app.models.notification  # noqa: F401
 import app.models.draft  # noqa: F401
+import app.models.usage  # noqa: F401
 
 config = context.config
 if config.config_file_name is not None:
