@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDropzone } from "react-dropzone";
 import { Upload, FileText, Loader2, AlertTriangle, CheckCircle, TrendingUp } from "lucide-react";
@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { DocumentCard } from "@/components/estate/document-card";
 import { AnomalyAlert } from "@/components/estate/anomaly-alert";
 import { KnowledgeGraphSummary } from "@/components/estate/knowledge-graph-summary";
+import { EstateInsightsPanel } from "@/components/estate/estate-insights";
+import { localDateString } from "@/lib/dates";
 import { useApi, readApiError } from "@/lib/use-api";
-import type { EstateDocument } from "@griefbridge/shared";
+import type { EstateDocument, EstateInsights } from "@griefbridge/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,43 @@ export default function EstatePage() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showGraph, setShowGraph] = useState(false);
+  const [insights, setInsights] = useState<EstateInsights | null>(null);
+
+  // The insights are worked out from all documents, so they are asked for again after any change.
+  const loadInsights = useCallback(async () => {
+    try {
+      const response = await api(`/api/estate/insights?today=${localDateString()}`);
+      if (!response.ok) throw new Error(await readApiError(response));
+      setInsights(await response.json());
+    } catch (err) {
+      // A courtesy panel: the page works without it.
+      console.error("Failed to load insights:", err);
+    }
+  }, [api]);
+
+  // Close a suggestion right away and save it in the background. If saving fails, ask again so
+  // the page shows what is really saved.
+  const dismissInsight = async (key: string) => {
+    setInsights((prev) =>
+      prev && {
+        ...prev,
+        missing: prev.missing.filter((item) => item.key !== key),
+        duplicates: prev.duplicates.filter((item) => item.key !== key),
+      }
+    );
+    try {
+      const response = await api("/api/notifications/dismiss", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ keys: [`insight:${key}`] }),
+      });
+      if (!response.ok) throw new Error(await readApiError(response));
+    } catch (err) {
+      console.error("Failed to save insight dismissal:", err);
+      setUploadError("Couldn't save that change. Please try again.");
+      loadInsights();
+    }
+  };
 
   // Alerts come straight from the documents, so they stay in step with what is saved.
   const alerts = documents.flatMap((doc) =>
@@ -66,6 +105,7 @@ export default function EstatePage() {
       const response = await api(`/api/estate/documents/${id}`, { method: "DELETE" });
       if (!response.ok) throw new Error(await readApiError(response));
       setDocuments((prev) => prev.filter((doc) => doc.id !== id));
+      loadInsights();
     } catch (err) {
       console.error("Failed to delete document:", err);
       setUploadError(err instanceof Error ? err.message : "Couldn't remove that document.");
@@ -97,6 +137,10 @@ export default function EstatePage() {
       cancelled = true;
     };
   }, [api]);
+
+  useEffect(() => {
+    loadInsights();
+  }, [loadInsights]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     accept: {
@@ -131,6 +175,7 @@ export default function EstatePage() {
         }
       }
       setUploading(false);
+      loadInsights();
     },
   });
 
@@ -175,6 +220,11 @@ export default function EstatePage() {
           />
         ))}
       </AnimatePresence>
+
+      {/* Worth a gentle look */}
+      {insights && documents.length > 0 && (
+        <EstateInsightsPanel insights={insights} onDismiss={dismissInsight} />
+      )}
 
       {/* Knowledge graph summary */}
       <AnimatePresence>

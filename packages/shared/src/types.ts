@@ -231,7 +231,7 @@ export interface TaskDraft {
 export interface AppNotification {
   /** Stable id used to dismiss it. Changes if the situation changes (e.g. a date moves). */
   key: string;
-  kind: "task_soon" | "task_past" | "alert";
+  kind: "task_soon" | "task_past" | "alert" | "expiry";
   /** "attention" is for things worth a look soon; "gentle" is for lower-key reminders. */
   severity: "attention" | "gentle";
   title: string;
@@ -275,6 +275,44 @@ export interface UsageResponse {
 export type UsageCheck =
   | { ok: true }
   | { ok: false; message: string; retryAfterSeconds: number };
+
+// ---- Estate insights ----
+export interface ExpiringDate {
+  key: string;
+  documentId: string;
+  fileName: string;
+  label: string;
+  date: string;
+  daysLeft: number;
+  status: "soon" | "passed";
+  message: string;
+}
+
+export interface EstateConnection {
+  name: string;
+  type: KeyEntity["type"];
+  documents: { id: string; fileName: string }[];
+  values: string[];
+}
+
+export interface PossibleDuplicate {
+  key: string;
+  documents: { id: string; fileName: string }[];
+  reason: string;
+}
+
+export interface PossiblyMissing {
+  key: string;
+  title: string;
+  body: string;
+}
+
+export interface EstateInsights {
+  expiring: ExpiringDate[];
+  connections: EstateConnection[];
+  duplicates: PossibleDuplicate[];
+  missing: PossiblyMissing[];
+}
 
 // ---- API Response Types ----
 export interface ApiResponse<T> {
