@@ -74,6 +74,10 @@ Three main tables:
 - `action_items` — tasks generated from documents
 - `memory_items` — vault memories + embeddings
 
+`user_profiles` holds one optional row per user: the loved one's name, relationship and date of
+passing. The web AI routes read it server-side and add only the name and relationship to the
+prompt; the date stays in the database for deadline features.
+
 Tasks with no `document_id` are the default checklist (created once per user); tasks with a
 `document_id` came from an uploaded document.
 
