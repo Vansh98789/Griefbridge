@@ -91,6 +91,13 @@ The loved one's name and date of passing are never sent to the AI; they are fill
 Tasks with no `document_id` are the default checklist (created once per user); tasks with a
 `document_id` came from an uploaded document.
 
+Transcripts: Groq Whisper first (`memory_service.transcribe_audio`); anything Groq can't take
+(.mov, over 25 MB) or fails on goes to `gemini_client.gemini_transcribe`, which uploads the file to
+Gemini's file store, reads it and deletes it. The Settings page lists this under Gemini.
+Layout: `components/layout/app-shell.tsx` holds the signed-in frame. Below `lg` the sidebar is a
+slide-in menu opened from the top bar. Keep new pages usable at phone width (wrap headers, avoid
+fixed widths).
+Deployment: `apps/api/Dockerfile` (migrates, then serves on `$PORT`) and `.github/workflows/ci.yml`.
 Saved conversations: optional and off by default. `app/services/conversation_service.py` stores
 Companion messages in `companion_messages` only when the person's `user_preferences` row says
 so (checked on the server, not just in the browser), keeps the latest 500, and returns the latest
