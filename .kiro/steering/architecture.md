@@ -78,6 +78,11 @@ Three main tables:
 passing. The web AI routes read it server-side and add only the name and relationship to the
 prompt; the date stays in the database for deadline features.
 
+Task dates: `action_items.due_date` holds a calendar date and `due_source` says where it came from
+(`document`, `suggested` or `manual`). All the date rules live in `app/services/deadlines.py`;
+notifications and the dashboard summary are computed in `app/services/insights.py`. Only
+`notification_dismissals` is stored for notifications.
+
 Tasks with no `document_id` are the default checklist (created once per user); tasks with a
 `document_id` came from an uploaded document.
 
