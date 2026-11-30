@@ -6,9 +6,9 @@ GriefBridge is an AI-powered platform that helps people navigate the death of a 
 
 This spec covers the three core panels and their AI integrations.
 
-**Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-089 (profile, deadlines, notifications, dashboard and the "Handle It For Me" letter drafter) are implemented in code on the same terms.
+**Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-095 (the letter drafter, profile, deadlines, notifications, dashboard and playing memories back) are implemented in code on the same terms.
 
-Features still to build: estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates), playing back voice memos and videos with a photo viewer, a settings page with data export and delete, and the companion extras listed below.
+Features still to build: estate insights (links between entities, matching duplicates across documents, "expires soon" alerts computed from dates), a settings page with data export and delete, and the companion extras listed below.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -73,6 +73,15 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-087: The browser sends its own local date so "today" matches the user's timezone. A date far from the server's is ignored
 - [ ] REQ-088: The dashboard shall show real figures: documents, memories, task progress, how many tasks are worth a look soon, the next three tasks, and the most important active alerts. The "upload your first document" prompt shall appear only when there are no documents
 - [ ] REQ-089: Tasks shall be filterable to those worth a look soon, and sorted by priority and then by date
+
+### Playing Memories Back
+
+- [ ] REQ-090: Clicking a memory shall open a larger viewer: the photo at full size, or a player for a voice memo or video, with its note, date and written details
+- [ ] REQ-091: The viewer shall move between memories with Previous and Next buttons and the left and right arrow keys (wrapping around), and close with Escape or by clicking outside. Arrow keys are left to a player while it has focus, because they seek within a recording
+- [ ] REQ-092: Automatic text shall be labelled as automatic: a photo's description "may not be exact", and a transcript "may contain mistakes"
+- [ ] REQ-093: Links to stored files expire after about an hour. If a file fails to load, the viewer shall ask for fresh links once and retry. If it still fails, it shall say so kindly and offer "Open the original" (for example, some browsers cannot play .mov video)
+- [ ] REQ-094: A memory with no stored file (storage not set up, or saved before files were kept) shall still open and show its details, with a plain note that the original wasn't kept
+- [ ] REQ-095: The viewer shall be usable with a keyboard and a screen reader: it takes focus when opened, returns focus to what opened it when closed, and every control has a label
 
 ### Task Checklist
 

@@ -7,6 +7,7 @@ import { Upload, Image as ImageIcon, Mic, Video, MessageCircle, Sparkles } from 
 import { Button } from "@/components/ui/button";
 import { MemoryGrid } from "@/components/vault/memory-grid";
 import { MemorialChat } from "@/components/vault/memorial-chat";
+import { MemoryViewer } from "@/components/vault/memory-viewer";
 import { useApi, readApiError } from "@/lib/use-api";
 import { useProfile } from "@/lib/use-profile";
 import type { MemoryItem } from "@griefbridge/shared";
@@ -21,6 +22,21 @@ export default function VaultPage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [showChat, setShowChat] = useState(false);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewingIndex = viewingId ? memories.findIndex((m) => m.id === viewingId) : -1;
+
+  // Links to the stored files expire after about an hour. The viewer asks for new ones if a
+  // file stops loading.
+  const refreshMemories = async () => {
+    try {
+      const response = await api("/api/vault/memories");
+      if (!response.ok) return;
+      const data = await response.json();
+      setMemories([...(data.memories as MemoryItem[])].reverse());
+    } catch (err) {
+      console.error("Failed to refresh memory links:", err);
+    }
+  };
 
   const deleteMemory = async (id: string) => {
     try {
@@ -242,8 +258,26 @@ export default function VaultPage() {
           </p>
         </motion.div>
       ) : (
-        <MemoryGrid memories={memories} onDelete={deleteMemory} onCaptionSave={saveCaption} />
+        <MemoryGrid
+          memories={memories}
+          onOpen={setViewingId}
+          onDelete={deleteMemory}
+          onCaptionSave={saveCaption}
+        />
       )}
+
+      {/* Larger view of one memory */}
+      <AnimatePresence>
+        {viewingIndex >= 0 && (
+          <MemoryViewer
+            memories={memories}
+            index={viewingIndex}
+            onIndexChange={(i) => setViewingId(memories[i]?.id ?? null)}
+            onClose={() => setViewingId(null)}
+            onRefreshLinks={refreshMemories}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Memorial chat modal */}
       <AnimatePresence>
