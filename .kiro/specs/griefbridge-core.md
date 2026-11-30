@@ -8,7 +8,7 @@ This spec covers the three core panels and their AI integrations.
 
 **Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-105 (the letter drafter, profile, deadlines, notifications, dashboard, playing memories back, and settings with export and removal) are implemented in code on the same terms.
 
-Features still to build: the companion extras listed below. Estate insights (REQ-120 to REQ-125) are implemented in code on the same terms. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
+Features still to build: saved conversations (a privacy decision), crisis-resource wording at high distress (wording decision) and a distress check in the memorial chat. Estate insights (REQ-120 to REQ-125) and Companion context (REQ-130 to REQ-133) are implemented in code on the same terms. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
 
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
@@ -109,6 +109,13 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-123: Possible duplicates: documents shall be reported when their saved text is identical, or when they have the same type and the same file name once copy markers such as "(1)" or "- copy" are removed. Statements for different years shall not be reported as duplicates
 - [ ] REQ-124: Papers that may be missing shall be suggested only once at least one document has been read: a will when none was uploaded, and a deed, a policy or a bank statement when another document mentions a property, policy or account but no document of that kind exists. Wording shall say "may" and never demand or alarm
 - [ ] REQ-125: Suggestions about missing papers and possible duplicates can be closed ("Not needed", "They're different") and stay closed. They are stored with the existing notification dismissals under keys beginning `insight:`, so no new table is needed. The Estate page shows all four under "Worth a gentle look", and shows nothing when there is nothing to say
+
+### Companion Context
+
+- [ ] REQ-130: Memory mode: when a message to the Companion is about remembering (for example "I remember", "I miss", "used to", photos, stories), the Companion shall be given up to 3 of the person's saved memories most related to the message (found with the existing memory search), each trimmed to 300 characters. It is told to use at most one, only if it fits, to say it is something they saved, and never to add details that are not there. Other messages trigger no lookup
+- [ ] REQ-131: Task awareness: only when a message is about practical matters, the Companion shall be given the titles of up to 3 open tasks (the dashboard's "next up"). It is told it may mention at most one, gently and only when distress is below 3, never as a demand or deadline. The rule that blocks task talk above distress 6 is unchanged and still enforced in code
+- [ ] REQ-132: Both lookups shall be optional: if the person is signed out of the API, it errors or it takes more than 4 seconds, the reply is written without that context. The memorial chat uses the same memory lookup. Text taken from saved memories and tasks is stripped of line breaks, control characters, backticks and backslashes before it goes into a prompt
+- [ ] REQ-133: The Settings page shall say that a few saved memories (only when the person talks about remembering) and the titles of a few open tasks (only when they ask about practical matters) are sent to Gemini
 
 ### Task Checklist
 
