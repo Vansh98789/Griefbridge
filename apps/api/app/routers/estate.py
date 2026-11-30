@@ -10,7 +10,7 @@ import uuid
 import tempfile
 from datetime import date
 from typing import Optional
-from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, StrictBool
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +21,7 @@ from app.core.usage import limit_usage
 from app.core.config import settings
 from app.models.draft import TaskDraft
 from app.models.estate import EstateDocument, ActionItem
+from app.models.notification import NotificationDismissal
 from app.services import storage_service
 from app.services.deadlines import (
     EARLIEST_DATE,
@@ -30,6 +31,8 @@ from app.services.deadlines import (
     to_datetime,
 )
 from app.services.document_processor import process_document
+from app.services.estate_insights import build_estate_insights
+from app.services.insights import resolve_today
 from app.services.file_validation import invalid_file_message, matches_extension
 from app.services.task_service import (
     VALID_DOCUMENT_TYPES,
@@ -182,6 +185,25 @@ async def get_documents(
     documents = result.scalars().all()
 
     return {"documents": [_document_to_dict(doc) for doc in documents]}
+
+
+@router.get("/insights")
+async def get_insights(
+    today: Optional[date] = Query(default=None, description="The user's local date, YYYY-MM-DD"),
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
+    """What is worth a gentle look across all documents: ending dates, shared names, possible
+    duplicates and papers that may be missing. Worked out from saved data; no AI is called."""
+    documents = (await db.execute(
+        select(EstateDocument)
+        .where(EstateDocument.user_id == user_id)
+        .order_by(EstateDocument.uploaded_at)
+    )).scalars().all()
+    dismissed = set((await db.execute(
+        select(NotificationDismissal.key).where(NotificationDismissal.user_id == user_id)
+    )).scalars().all())
+    return build_estate_insights(list(documents), resolve_today(today), dismissed)
 
 
 @router.get("/tasks")

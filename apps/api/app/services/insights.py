@@ -15,6 +15,7 @@ from app.models.estate import ActionItem, EstateDocument
 from app.models.memory import MemoryItem
 from app.models.notification import NotificationDismissal
 from app.services.deadlines import DUE_SOON_DAYS, days_until
+from app.services.estate_insights import expiring_dates
 from app.services.task_service import action_item_to_dict
 
 MAX_NOTIFICATIONS = 20
@@ -117,6 +118,18 @@ async def build_notifications(db: AsyncSession, user_id: str, today: date) -> li
             "_rank": (0 if critical else 3, 0),
         })
 
+    for expiry in expiring_dates(list(documents), today):
+        if expiry["status"] != "soon":
+            continue
+        items.append({
+            "key": expiry["key"],
+            "kind": "expiry",
+            "severity": "gentle",
+            "title": f"\u201c{expiry['label']}\u201d is coming up",
+            "body": expiry["message"],
+            "href": "/estate",
+            "_rank": (3, expiry["daysLeft"]),
+        })
     dismissed = set((await db.execute(
         select(NotificationDismissal.key).where(NotificationDismissal.user_id == user_id)
     )).scalars().all())
