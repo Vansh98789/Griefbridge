@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { useUser } from "@clerk/nextjs";
 import { Heart, FileText, BookOpen, CheckSquare, AlertTriangle } from "lucide-react";
 import Link from "next/link";
+import { useProfile } from "@/lib/use-profile";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,8 @@ const panels = [
 
 export default function DashboardPage() {
   const { user } = useUser();
+  const { profile, loaded } = useProfile();
+  const lovedOneName = profile?.lovedOneName ?? null;
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -74,6 +77,23 @@ export default function DashboardPage() {
         <p className="text-muted-foreground text-lg">
           GriefBridge is here with you. Take things one step at a time.
         </p>
+        {loaded && (
+          <p className="text-sm text-muted-foreground/80 mt-3">
+            {lovedOneName ? (
+              <>
+                Remembering <span className="text-candle-300">{lovedOneName}</span>.{" "}
+              </>
+            ) : (
+              <>You can tell us who you lost, so the companion can speak with more care. </>
+            )}
+            <Link
+              href="/onboarding?edit=1"
+              className="text-candle-400 hover:text-candle-300 underline-offset-2 hover:underline"
+            >
+              {profile ? "Edit these details" : "Add details"}
+            </Link>
+          </p>
+        )}
       </motion.div>
 
       {/* Alert banner */}

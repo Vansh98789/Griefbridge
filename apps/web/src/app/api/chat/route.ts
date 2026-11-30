@@ -1,6 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { applyRules, breaksSupportRule, CALM_FALLBACK, parseReply } from "@/lib/companion-rules";
+import { fetchProfile, profilePromptSection } from "@/lib/profile";
 import {
   CHAT_SAFETY_SETTINGS,
   getGemini,
@@ -73,7 +74,7 @@ async function askModel(turns: ChatTurn[], systemInstruction: string): Promise<s
 
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await auth();
+    const { userId, getToken } = await auth();
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -84,11 +85,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid messages" }, { status: 400 });
     }
 
-    let reply = applyRules(parseReply(await askModel(turns, SYSTEM_PROMPT)));
+    // Tell the companion who the person is talking about, if they shared it.
+    const system = SYSTEM_PROMPT + profilePromptSection(await fetchProfile(await getToken()));
+
+    let reply = applyRules(parseReply(await askModel(turns, system)));
 
     // In acute distress the reply must not talk about tasks. Ask once more, then fall back.
     if (breaksSupportRule(reply)) {
-      reply = applyRules(parseReply(await askModel(turns, SYSTEM_PROMPT + SUPPORT_ONLY_ADDENDUM)));
+      reply = applyRules(parseReply(await askModel(turns, system + SUPPORT_ONLY_ADDENDUM)));
       if (breaksSupportRule(reply)) {
         reply = { ...reply, content: CALM_FALLBACK };
       }

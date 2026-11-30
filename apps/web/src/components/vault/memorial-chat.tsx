@@ -8,6 +8,8 @@ import type { MemoryItem, MemorialMessage } from "@griefbridge/shared";
 
 interface MemorialChatProps {
   memories: MemoryItem[];
+  /** The person's name, if the user shared it. Shown in the header. */
+  lovedOneName?: string | null;
   onClose: () => void;
 }
 
@@ -19,7 +21,7 @@ const INITIAL_MEMORIAL_MESSAGE: MemorialMessage = {
   timestamp: new Date().toISOString(),
 };
 
-export function MemorialChat({ memories, onClose }: MemorialChatProps) {
+export function MemorialChat({ memories, lovedOneName, onClose }: MemorialChatProps) {
   const [messages, setMessages] = useState<MemorialMessage[]>([INITIAL_MEMORIAL_MESSAGE]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -110,7 +112,9 @@ export function MemorialChat({ memories, onClose }: MemorialChatProps) {
               <div className="absolute inset-0 bg-purple-400/20 rounded-full blur-lg" />
             </div>
             <div>
-              <h3 className="font-serif text-lg font-semibold">Memorial</h3>
+              <h3 className="font-serif text-lg font-semibold">
+                {lovedOneName ? `Remembering ${lovedOneName}` : "Memorial"}
+              </h3>
               <p className="text-xs text-muted-foreground">
                 {memories.length} memories • Speak freely
               </p>

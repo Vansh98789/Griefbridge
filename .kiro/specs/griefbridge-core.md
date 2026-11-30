@@ -8,6 +8,8 @@ This spec covers the three core panels and their AI integrations.
 
 **Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. The "Handle It For Me" section (REQ-060 to REQ-068) is a proposed feature and is not built.
 
+Features still to build: letter drafter (REQ-060 to REQ-068), real task due dates, in-app notifications, a live dashboard, estate insights, memory playback, a settings page with data export and delete.
+
 Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
 
 ---
@@ -50,6 +52,14 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-035: The memory grid shall display photos with previews (originals kept in a private R2 bucket and shown through expiring signed links) and show type icons for audio/video
 - [ ] REQ-036: Each photo shall get a short AI-written description when uploaded, and users shall be able to add or edit a note on any memory. Both are used for search and the memorial chat, and editing a note refreshes the search index
 - [ ] REQ-037: When a transcript cannot be made (unsupported .mov, file over 25 MB, or a failed attempt) the memory shall still be saved and the user told why
+
+### Profile (who the user lost)
+
+- [ ] REQ-070: Onboarding shall ask, optionally, for the loved one's name, who they were to the user, and the date they passed, and shall save the answers (`PUT /api/profile`). Nothing is required, and a failed save never blocks the user from continuing
+- [ ] REQ-071: The user shall be able to change these details at any time (`/onboarding?edit=1`, linked from the dashboard)
+- [ ] REQ-072: The companion and the memorial chat shall be told the person's name and relationship, and shall use the name naturally and sparingly. The date of passing is never sent to an AI model
+- [ ] REQ-073: Names shall be cleaned before storage and again before use in a prompt (no line breaks, control characters or quotes), so a name cannot carry instructions into an AI prompt
+- [ ] REQ-074: The date of passing shall not be in the future or before 1900. It is stored so later features can compute real due dates for tasks
 
 ### Task Checklist
 

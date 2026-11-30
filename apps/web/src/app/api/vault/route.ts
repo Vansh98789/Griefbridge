@@ -7,6 +7,7 @@ import {
   parseTurns,
   toGeminiHistory,
 } from "@/lib/gemini";
+import { fetchProfile, profilePromptSection } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +77,11 @@ export async function POST(req: NextRequest) {
     // Find the memories most relevant to what was just said. If the search is unavailable,
     // fall back to the captions the browser sent so the chat still works.
     const lastUserMessage = turns[turns.length - 1].content;
-    const relevant = await findRelevantMemories(await getToken(), lastUserMessage);
+    const token = await getToken();
+    const [relevant, profile] = await Promise.all([
+      findRelevantMemories(token, lastUserMessage),
+      fetchProfile(token),
+    ]);
     const fallbackContext = Array.isArray(body?.memoryContext)
       ? (body.memoryContext as unknown[]).filter((m): m is string => typeof m === "string").slice(0, 20)
       : [];
@@ -90,7 +95,7 @@ export async function POST(req: NextRequest) {
       model: getGeminiModel(),
       history: toGeminiHistory(turns),
       config: {
-        systemInstruction: MEMORIAL_SYSTEM_PROMPT + memoryContextStr,
+        systemInstruction: MEMORIAL_SYSTEM_PROMPT + profilePromptSection(profile) + memoryContextStr,
         temperature: 0.75,
         maxOutputTokens: 800,
         safetySettings: CHAT_SAFETY_SETTINGS,

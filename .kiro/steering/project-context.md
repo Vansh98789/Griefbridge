@@ -61,6 +61,8 @@ The companion agent MUST:
 - Default estate checklist (the only copy): `apps/api/app/services/task_service.py`
 - Database migrations: `apps/api/migrations/versions/` (run `python -m alembic upgrade head`)
 - Backend tests: `apps/api/tests/` (run `python -m pytest` from `apps/api`)
+- Frontend tests: `apps/web/tests/` (run `pnpm --filter @griefbridge/web test`, needs Node 22+)
+- Profile (who the user lost): `apps/api/app/routers/profile.py`, `apps/web/src/lib/profile.ts` (turns it into a safe prompt line)
 - Gemini helper for the web routes: `apps/web/src/lib/gemini.ts`
 - Next.js API routes: `apps/web/src/app/api/`
 - FastAPI backend: `apps/api/app/`
