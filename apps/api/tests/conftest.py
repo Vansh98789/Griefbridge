@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 from app.core.auth import get_current_user_id
 from app.core.config import settings
 from app.core.database import Base, get_db
-from app.routers import estate, vault
+from app.routers import estate, profile, vault
 from app.services import document_processor as dp
 from app.services import storage_service
 
@@ -51,6 +51,7 @@ async def client(engine, current_user):
     app = FastAPI()
     app.include_router(estate.router)
     app.include_router(vault.router)
+    app.include_router(profile.router)
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user_id] = lambda: current_user["id"]
 

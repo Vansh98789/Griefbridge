@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.core.database import init_db
-from app.routers import estate, vault, health
+from app.routers import estate, vault, health, profile
 
 
 @asynccontextmanager
@@ -44,6 +44,7 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(estate.router)
 app.include_router(vault.router)
+app.include_router(profile.router)
 
 
 if __name__ == "__main__":
