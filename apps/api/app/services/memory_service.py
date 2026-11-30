@@ -2,15 +2,15 @@
 Memory Service
 --------------
 - Embeddings, search and photo descriptions: Google Gemini (free tier)
-- Audio/video transcription: Groq Whisper (free tier)
+- Audio/video transcription: Groq Whisper (free tier), with Gemini for files Groq can't take
 """
 import math
 from typing import Optional
-from app.services.gemini_client import gemini_embed, gemini_generate, image_part
+from app.services.gemini_client import MEDIA_MIME_TYPES, gemini_embed, gemini_generate, gemini_transcribe, image_part
 from app.services.groq_client import groq_transcribe
 
 # Formats Groq's Whisper accepts. Video files are sent as-is; Whisper reads their audio track.
-# (.mov is not accepted by Groq, so those memories are saved without a transcript.)
+# .mov, and anything over Groq's 25 MB limit, is transcribed with Gemini instead.
 TRANSCRIBABLE_EXTENSIONS = {".mp3", ".wav", ".m4a", ".ogg", ".mp4", ".webm"}
 
 
@@ -32,6 +32,19 @@ async def transcribe_audio(file_path: str) -> str:
         return await groq_transcribe(file_path)
     except Exception as e:
         print(f"Transcription error: {e}")
+        return ""
+
+
+# Every recording type the vault accepts can be transcribed by one service or the other.
+FALLBACK_TRANSCRIBABLE_EXTENSIONS = set(MEDIA_MIME_TYPES)
+
+
+async def transcribe_with_gemini(file_path: str, ext: str) -> str:
+    """Transcribe with Gemini. Returns an empty string on failure so the memory is still saved."""
+    try:
+        return await gemini_transcribe(file_path, ext)
+    except Exception as e:
+        print(f"Gemini transcription error: {e}")
         return ""
 
 

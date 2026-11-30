@@ -97,6 +97,7 @@ def fake_ai(monkeypatch):
     """Replaces Gemini/Groq calls. Tests can tweak the returned `calls` and `state`."""
     state = {
         "transcript": "we went fishing at the lake",
+        "gemini_transcript": "we went sailing on the bay",
         "photo_description": "A man fishing from a small boat at sunrise.",
         "extraction": {
             "documentType": "insurance_policy",
@@ -111,7 +112,7 @@ def fake_ai(monkeypatch):
             ],
         },
     }
-    calls = {"transcribe": [], "embed": [], "describe": [], "groq_prompts": []}
+    calls = {"transcribe": [], "gemini_transcribe": [], "embed": [], "describe": [], "groq_prompts": []}
     vectors = {"fishing": [1.0, 0.0, 0.0], "cooking": [0.0, 1.0, 0.0], "music": [0.0, 0.0, 1.0]}
 
     async def fake_embed(text, task_type="RETRIEVAL_DOCUMENT"):
@@ -135,6 +136,12 @@ def fake_ai(monkeypatch):
 
     monkeypatch.setattr(vault, "generate_embedding", fake_embed)
     monkeypatch.setattr(vault, "transcribe_audio", fake_transcribe)
+
+    async def fake_gemini_transcribe(path, ext):
+        calls["gemini_transcribe"].append(ext)
+        return state["gemini_transcript"]
+
+    monkeypatch.setattr(vault, "transcribe_with_gemini", fake_gemini_transcribe)
     monkeypatch.setattr(vault, "describe_photo", fake_describe)
     monkeypatch.setattr(dp, "groq_json_completion", fake_groq)
     return {"state": state, "calls": calls}

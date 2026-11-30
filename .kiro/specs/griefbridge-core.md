@@ -8,9 +8,9 @@ This spec covers the three core panels and their AI integrations.
 
 **Status note.** Requirements REQ-001 to REQ-053 (and REQ-054 to REQ-056) are implemented in code. The checkboxes are intentionally left unticked: the backend has an automated test suite (`apps/api/tests`, run with `pytest`) that mocks Gemini, Groq, Clerk keys and storage, but nothing has been verified end to end with the real services. Tick a requirement once you have checked it by hand. Requirements REQ-060 to REQ-105 (the letter drafter, profile, deadlines, notifications, dashboard, playing memories back, and settings with export and removal) are implemented in code on the same terms.
 
-Features still to build: none planned. Crisis support (REQ-150 to REQ-153) is implemented with generic wording that the owner should review and may want to extend with region-specific numbers. Saved conversations (REQ-140 to REQ-146) are implemented in code on the same terms, with privacy defaults chosen conservatively (off until turned on) that the owner should review. Estate insights (REQ-120 to REQ-125) and Companion context (REQ-130 to REQ-133) are implemented in code on the same terms. Fair-use limits on the AI services (REQ-110 to REQ-115) are implemented in code on the same terms.
+Features still to build: none. Every requirement below (REQ-001 to REQ-165) is implemented in code and covered by the automated tests where code can be tested. What remains is checking each part once with real keys (see README, "Before going live"), then ticking the boxes. Two choices were made conservatively and are worth reviewing: the crisis-support wording (REQ-150 to REQ-153, generic, no phone numbers) and saved conversations being off until turned on (REQ-140 to REQ-146).
 
-Known gaps: saved conversations (the companion keeps history for the current visit only, by design for privacy); crisis resources at very high distress are not added automatically (a product decision, see `steering/ai-tone-guidelines.md`); the memorial chat does not run its own distress check; the frontend has no automated tests.
+Known gaps: nothing has run against the real Gemini, Groq, Clerk, Postgres or R2 services, and the model names in `.env.example` should be checked against your accounts. There are no browser (end-to-end) tests; the frontend's logic is covered by unit tests, type checks, lint and a production build in CI.
 
 ---
 
@@ -45,13 +45,13 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 ### Panel 3: Memory Vault
 
 - [ ] REQ-030: Users shall be able to upload photos (PNG, JPG, WEBP), voice memos (MP3, WAV, M4A), and videos (MP4, MOV)
-- [ ] REQ-031: Voice memos and videos (.mp4, .webm) shall be transcribed using Whisper hosted on Groq (free tier; OpenAI's Whisper API was dropped because it is paid). Groq's free tier limits files to 25 MB, and .mov files are not accepted by Groq, so those are saved without a transcript
+- [ ] REQ-031: Voice memos and videos shall be transcribed with Whisper hosted on Groq (free tier; OpenAI's Whisper API was dropped because it is paid). Files Groq can't take (.mov, or over its 25 MB limit), and any Groq attempt that fails, are transcribed with Gemini instead: the file is uploaded to Gemini's file store, read, and deleted straight after
 - [ ] REQ-032: All memories shall be embedded using Gemini embeddings for semantic search
 - [ ] REQ-033: The memorial chat shall use the memories most relevant to each message (semantic search over embeddings) as context for responses
 - [ ] REQ-034: The memorial AI shall respond in the spirit of the deceased based on memories, not simulate them directly
 - [ ] REQ-035: The memory grid shall display photos with previews (originals kept in a private R2 bucket and shown through expiring signed links) and show type icons for audio/video
 - [ ] REQ-036: Each photo shall get a short AI-written description when uploaded, and users shall be able to add or edit a note on any memory. Both are used for search and the memorial chat, and editing a note refreshes the search index
-- [ ] REQ-037: When a transcript cannot be made (unsupported .mov, file over 25 MB, or a failed attempt) the memory shall still be saved and the user told why
+- [ ] REQ-037: When neither service can make a transcript, the memory shall still be saved and the user told so
 
 ### Profile (who the user lost)
 
@@ -134,6 +134,14 @@ Known gaps: saved conversations (the companion keeps history for the current vis
 - [ ] REQ-152: The memorial chat shall do the same for messages that suggest self-harm: the urgent note is added to the reply, and the AI is told not to speak as the person they lost, not to encourage the person to join them, to stay brief and warm, and to encourage reaching out to someone they trust
 - [ ] REQ-153: The notes name no phone numbers, because the right ones depend on where a person lives. They use no clinical wording and nothing that sounds like paperwork, and they live in one place (`apps/web/src/lib/companion-rules.ts`) so the owner can change the wording or add region-specific numbers there
 
+### Finishing Touches
+
+- [ ] REQ-160: On screens narrower than 1024px the sidebar shall become a menu that slides in from a button in the top bar, closes on Escape, on a tap outside and after moving to another page, and is labelled for screen readers. Page headers wrap instead of overflowing, and the notification panel never runs off the screen
+- [ ] REQ-161: If a signed-in page fails to load, a calm screen shall say it is on the service's side, that everything saved is still there, and offer to try again or go back to the dashboard. No technical detail is shown. A quiet loading screen is shown while a page is prepared
+- [ ] REQ-162: The Settings page shall say that recordings Groq can't take are sent to Gemini for a transcript and deleted from Google's file store right after
+- [ ] REQ-163: The API shall have a Dockerfile that installs the pinned packages on Python 3.12, runs as an unprivileged user, applies database migrations before it starts, listens on `$PORT`, and has a health check on `/health`. Secrets and local data are kept out of the image
+- [ ] REQ-164: Continuous integration (`.github/workflows/ci.yml`) shall run on every pull request: the API tests, a check that the migrations apply to an empty database, and the web unit tests, type check, lint and production build. It needs no real keys
+- [ ] REQ-165: The README shall describe every feature, how to run, test and deploy both apps, and what to check by hand before real people use it
 ### Task Checklist
 
 - [ ] REQ-040: The task list shall pre-populate with 8 default estate tasks, created once per user by the backend (`apps/api/app/services/task_service.py`, the only copy of the list)

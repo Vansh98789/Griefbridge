@@ -24,8 +24,10 @@ from app.services.memory_service import (
     TRANSCRIBABLE_EXTENSIONS,
     describe_photo,
     generate_embedding,
+    FALLBACK_TRANSCRIBABLE_EXTENSIONS,
     rank_by_similarity,
     transcribe_audio,
+    transcribe_with_gemini,
 )
 
 router = APIRouter(prefix="/api/vault", tags=["vault"])
@@ -132,18 +134,13 @@ async def upload_memory(
 
         if memory_type == "photo":
             text_content = await describe_photo(content, ext) or None
-        elif ext not in TRANSCRIBABLE_EXTENSIONS:
-            notices.append(
-                f"{ext} files can't be transcribed, so this was saved without a transcript. "
-                "An .mp4 version would work."
-            )
-        elif len(content) > GROQ_MAX_AUDIO_BYTES:
-            notices.append(
-                "This file is larger than 25 MB, which is the most the free transcription "
-                "service accepts, so it was saved without a transcript."
-            )
         else:
-            text_content = await transcribe_audio(tmp_path) or None
+            # Groq takes most recordings. Gemini takes the rest (.mov, over 25 MB), and is a second
+            # try if Groq fails.
+            if ext in TRANSCRIBABLE_EXTENSIONS and len(content) <= GROQ_MAX_AUDIO_BYTES:
+                text_content = await transcribe_audio(tmp_path) or None
+            if not text_content and ext in FALLBACK_TRANSCRIBABLE_EXTENSIONS:
+                text_content = await transcribe_with_gemini(tmp_path, ext) or None
             if not text_content:
                 notices.append("We couldn't transcribe this recording, so it was saved without a transcript.")
 

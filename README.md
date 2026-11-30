@@ -31,23 +31,31 @@ GriefBridge is a three-panel platform that handles both sides of loss simultaneo
 
 ### 🤍 Panel 1 — The Companion
 An AI grief agent that **detects emotional distress** and adapts in real time:
-- Shifts from task-mode to pure support-mode when you're overwhelmed
-- Remembers what you've shared across the conversation
-- Never rushes you toward action
+- Shifts from task-mode to pure support-mode when you're overwhelmed (enforced in code, not just asked of the AI)
+- Draws on your saved memories when you're remembering, and your open tasks when you ask something practical
+- Adds a gentle pointer to real support at very high distress or if your words suggest self-harm
+- Optionally keeps your conversation so you can come back to it (off until you turn it on)
 - Shows a live emotional state indicator (calm → grief → overwhelmed → hopeful)
 
 ### 📋 Panel 2 — Estate Intelligence Engine
-Upload any document — will, insurance policy, bank statement, deed:
+Upload any document — will, insurance policy, bank statement, deed (PDF, scans, photos, Word):
 - AI extracts **key entities, dates, monetary values, and action items**
-- Generates a **prioritized checklist** (Week 1 → Year 1) with legal context
-- Flags anomalies: *"This policy expires in 30 days — file the claim now"*
-- Builds an estate knowledge graph across all documents
+- Builds a **checklist with real due dates** (from the document, from the date of passing, or set by you)
+- **"Handle it for me"**: drafts a letter for a task from your document's own facts, and marks any number to check
+- **Estate insights** across all documents: dates that are ending, names in several documents, possible duplicates, papers that may be missing
+- A notification bell and a dashboard with your real progress
 
 ### 📷 Panel 3 — Memory Vault
 Upload photos, voice memos, and videos:
-- AI **transcribes audio** and embeds all memories for semantic search
-- **Memorial chat** — a conversational interface grounded in the memories most relevant to what you say
-- Not simulation — a compassionate bridge to what they meant to you
+- AI **describes photos and transcribes recordings** (including .mov and long recordings) and makes all memories searchable
+- A viewer to look through and play memories back
+- **Memorial chat** — grounded in the memories most relevant to what you say; never pretends to be the person
+
+### ⚙️ Settings and privacy
+- Plain wording about which service receives what
+- Download everything as one file, or remove everything
+- Fair-use limits that keep the free AI quotas working for everyone
+- Works on phones as well as desktops
 
 ---
 
@@ -58,7 +66,7 @@ Upload photos, voice memos, and videos:
 | **Frontend** | Next.js 14, TypeScript, Tailwind CSS, Framer Motion |
 | **Backend** | FastAPI (Python), SQLAlchemy async |
 | **Migrations** | Alembic |
-| **AI (Gemini, free tier)** | Companion chat, memorial chat, scanned-document OCR, embeddings |
+| **AI (Gemini, free tier)** | Companion chat, memorial chat, scanned-document OCR, photo descriptions, embeddings, transcripts Groq can't do |
 | **AI (Groq, free tier)** | Audio transcription (Whisper large-v3-turbo), document extraction (Llama 3.3 70B) |
 | **Database** | PostgreSQL, e.g. Neon (free tier, serverless) |
 | **File storage (optional)** | Cloudflare R2, private bucket (free tier) |
@@ -124,7 +132,7 @@ cp .env.example apps/api/.env
 # Model names are overridable via GEMINI_MODEL, GEMINI_EMBEDDING_MODEL, GROQ_CHAT_MODEL, GROQ_WHISPER_MODEL
 # Fair use: each person has generous per-minute and per-day allowances for AI actions (so one person
 # cannot use up the free-tier quota for everyone). USAGE_LIMITS_ENABLED=false turns them off and
-# USAGE_LIMIT_MULTIPLIER=2 doubles them. This needs the 0005 migration (python -m alembic upgrade head).
+# USAGE_LIMIT_MULTIPLIER=2 doubles them. Like every schema change, it needs python -m alembic upgrade head.
 ```
 
 ### 3. Set Up Database
@@ -172,6 +180,30 @@ pnpm --filter @griefbridge/web dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000)
+
+### 5. Deploy
+
+**API** (Railway, Render, Fly.io or any Docker host): build `apps/api/Dockerfile`, give it the same
+variables as `apps/api/.env`, and set `FRONTEND_URL` to the web app's address (for CORS). The image
+runs `alembic upgrade head` before it starts, listens on `$PORT`, and has a `/health` check.
+
+```bash
+docker build -t griefbridge-api apps/api
+docker run --env-file apps/api/.env -p 8000:8000 griefbridge-api
+```
+
+**Web app** (Vercel): import the repo, set the root directory to `apps/web`, and add the variables
+from `apps/web/.env.local`, with `NEXT_PUBLIC_API_URL` pointing at the deployed API.
+
+**CI**: `.github/workflows/ci.yml` runs the API tests, checks that the migrations apply, and runs the
+web unit tests, type check, lint and production build on every pull request.
+
+### Before going live
+
+Every test runs with Gemini, Groq, Clerk, the database and file storage replaced by stand-ins. Before
+real people use it, try each part once with real keys: sign up, the Companion, uploading a document,
+a letter draft, uploading a photo and a recording, the memorial chat, export and remove. Check the
+model names in `.env.example` against what your Gemini and Groq accounts offer.
 
 ---
 

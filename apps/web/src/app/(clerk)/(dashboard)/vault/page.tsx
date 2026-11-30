@@ -139,7 +139,7 @@ export default function VaultPage() {
         animate={{ opacity: 1, y: 0 }}
         className="mb-8"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-serif text-3xl font-semibold flex items-center gap-3">
               <span className="text-3xl">📷</span>

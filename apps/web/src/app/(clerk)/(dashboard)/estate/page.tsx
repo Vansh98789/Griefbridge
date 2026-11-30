@@ -187,7 +187,7 @@ export default function EstatePage() {
         animate={{ opacity: 1, y: 0 }}
         className="mb-8"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-serif text-3xl font-semibold flex items-center gap-3">
               <FileText className="w-8 h-8 text-memorial-400" />
