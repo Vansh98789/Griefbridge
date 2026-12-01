@@ -8,7 +8,13 @@ export default function SignUpPage() {
         <h1 className="font-serif text-3xl gradient-text mb-2">GriefBridge</h1>
         <p className="text-muted-foreground">You don&apos;t have to do this alone.</p>
       </div>
-      <SignUp />
+      {/* New accounts go to onboarding; people who already have one go to the dashboard. */}
+      <SignUp
+        path="/sign-up"
+        signInUrl="/sign-in"
+        fallbackRedirectUrl="/onboarding"
+        signInFallbackRedirectUrl="/dashboard"
+      />
     </div>
   );
 }
