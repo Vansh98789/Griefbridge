@@ -34,7 +34,7 @@ export default function VaultPage() {
       const data = await response.json();
       setMemories([...(data.memories as MemoryItem[])].reverse());
     } catch (err) {
-      console.error("Failed to refresh memory links:", err);
+      console.warn("Failed to refresh memory links:", err);
     }
   };
 
@@ -44,7 +44,7 @@ export default function VaultPage() {
       if (!response.ok) throw new Error(await readApiError(response));
       setMemories((prev) => prev.filter((m) => m.id !== id));
     } catch (err) {
-      console.error("Failed to delete memory:", err);
+      console.warn("Failed to delete memory:", err);
       setUploadError(err instanceof Error ? err.message : "Couldn't remove that memory.");
     }
   };
@@ -61,7 +61,7 @@ export default function VaultPage() {
       const data = await response.json();
       setMemories((prev) => prev.map((m) => (m.id === id ? { ...m, ...data.memory } : m)));
     } catch (err) {
-      console.error("Failed to save note:", err);
+      console.warn("Failed to save note:", err);
       setUploadError(err instanceof Error ? err.message : "Couldn't save that note.");
       throw err;
     }
@@ -78,7 +78,7 @@ export default function VaultPage() {
         // The API returns newest first; show oldest first like freshly uploaded ones
         if (!cancelled) setMemories([...(data.memories as MemoryItem[])].reverse());
       } catch (err) {
-        console.error("Failed to load memories:", err);
+        console.warn("Failed to load memories:", err);
         if (!cancelled) {
           setUploadError(
             err instanceof Error ? err.message : "Could not load your saved memories."
@@ -121,7 +121,7 @@ export default function VaultPage() {
             setUploadError(`${file.name}: ${await readApiError(response)}`);
           }
         } catch (err) {
-          console.error("Upload failed:", err);
+          console.warn("Upload failed:", err);
           setUploadError(
             `${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`
           );

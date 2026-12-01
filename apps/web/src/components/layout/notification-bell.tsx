@@ -28,7 +28,7 @@ export function NotificationBell() {
       setNotes(data.notifications);
       setFailed(false);
     } catch (err) {
-      console.error("Failed to load notifications:", err);
+      console.warn("Failed to load notifications:", err);
       setFailed(true);
     }
   }, [api]);
@@ -66,7 +66,7 @@ export function NotificationBell() {
       });
       if (!response.ok) throw new Error(await readApiError(response));
     } catch (err) {
-      console.error("Failed to dismiss notifications:", err);
+      console.warn("Failed to dismiss notifications:", err);
       load();
     }
   };

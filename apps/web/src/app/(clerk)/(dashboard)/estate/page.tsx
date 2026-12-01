@@ -31,7 +31,7 @@ export default function EstatePage() {
       setInsights(await response.json());
     } catch (err) {
       // A courtesy panel: the page works without it.
-      console.error("Failed to load insights:", err);
+      console.warn("Failed to load insights:", err);
     }
   }, [api]);
 
@@ -53,7 +53,7 @@ export default function EstatePage() {
       });
       if (!response.ok) throw new Error(await readApiError(response));
     } catch (err) {
-      console.error("Failed to save insight dismissal:", err);
+      console.warn("Failed to save insight dismissal:", err);
       setUploadError("Couldn't save that change. Please try again.");
       loadInsights();
     }
@@ -94,7 +94,7 @@ export default function EstatePage() {
       });
       if (!response.ok) throw new Error(await readApiError(response));
     } catch (err) {
-      console.error("Failed to save alert dismissal:", err);
+      console.warn("Failed to save alert dismissal:", err);
       markAlertDismissed(documentId, index, false);
       setUploadError("Couldn't save that change. Please try again.");
     }
@@ -107,7 +107,7 @@ export default function EstatePage() {
       setDocuments((prev) => prev.filter((doc) => doc.id !== id));
       loadInsights();
     } catch (err) {
-      console.error("Failed to delete document:", err);
+      console.warn("Failed to delete document:", err);
       setUploadError(err instanceof Error ? err.message : "Couldn't remove that document.");
     }
   };
@@ -125,7 +125,7 @@ export default function EstatePage() {
         // The API returns newest first; show oldest first like freshly uploaded ones
         setDocuments([...loaded].reverse());
       } catch (err) {
-        console.error("Failed to load documents:", err);
+        console.warn("Failed to load documents:", err);
         if (!cancelled) {
           setUploadError(
             err instanceof Error ? err.message : "Could not load your saved documents."
@@ -168,7 +168,7 @@ export default function EstatePage() {
             setUploadError(`${file.name}: ${await readApiError(response)}`);
           }
         } catch (err) {
-          console.error("Upload failed:", err);
+          console.warn("Upload failed:", err);
           setUploadError(
             `${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`
           );
