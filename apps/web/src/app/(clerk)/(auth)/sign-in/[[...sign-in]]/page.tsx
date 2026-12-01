@@ -8,7 +8,14 @@ export default function SignInPage() {
         <h1 className="font-serif text-3xl gradient-text mb-2">Welcome back</h1>
         <p className="text-muted-foreground">We&apos;re here whenever you need us.</p>
       </div>
-      <SignIn />
+      {/* Set here, not only in env: Clerk Core 3 no longer reads NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL,
+          and without these it sends people to "/" (including anyone already signed in). */}
+      <SignIn
+        path="/sign-in"
+        signUpUrl="/sign-up"
+        fallbackRedirectUrl="/dashboard"
+        signUpFallbackRedirectUrl="/onboarding"
+      />
     </div>
   );
 }

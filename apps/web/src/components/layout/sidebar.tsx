@@ -116,7 +116,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
 
         {/* User */}
         <div className="px-4 py-5 border-t border-border/30 flex items-center gap-3">
-          <UserButton afterSignOutUrl="/" />
+          <UserButton />
           <span className="text-sm text-muted-foreground">Your account</span>
         </div>
       </aside>

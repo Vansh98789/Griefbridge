@@ -19,7 +19,13 @@ export function useApi() {
 
   return useCallback(
     async (path: string, init: RequestInit = {}): Promise<Response> => {
-      const token = await getTokenRef.current();
+      let token: string | null;
+      try {
+        token = await getTokenRef.current();
+      } catch {
+        // Clerk Core 3 throws here when the browser is offline (it used to return null).
+        throw new Error("You seem to be offline. Please check your connection and try again.");
+      }
       if (!token) throw new Error("You are signed out. Please sign in again.");
       const headers = new Headers(init.headers);
       headers.set("Authorization", `Bearer ${token}`);
