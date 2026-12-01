@@ -72,7 +72,7 @@ export function LetterDrafter({ task, onClose, onMarkComplete }: LetterDrafterPr
         if (!cancelled && draftData.draft) show(draftData.draft);
         if (docsResponse.ok && !cancelled) setDocuments((await docsResponse.json()).documents);
       } catch (err) {
-        console.error("Failed to load the draft:", err);
+        console.warn("Failed to load the draft:", err);
         if (!cancelled) setError(err instanceof Error ? err.message : "Couldn't open this just now.");
       } finally {
         if (!cancelled) setLoading(false);
@@ -110,7 +110,7 @@ export function LetterDrafter({ task, onClose, onMarkComplete }: LetterDrafterPr
       if (!response.ok) throw new Error(await readApiError(response));
       show((await response.json()).draft);
     } catch (err) {
-      console.error("Failed to write the draft:", err);
+      console.warn("Failed to write the draft:", err);
       setError(err instanceof Error ? err.message : "We couldn't write the draft just now.");
     } finally {
       setWriting(false);
@@ -132,7 +132,7 @@ export function LetterDrafter({ task, onClose, onMarkComplete }: LetterDrafterPr
       setNotice("Saved.");
       return true;
     } catch (err) {
-      console.error("Failed to save the draft:", err);
+      console.warn("Failed to save the draft:", err);
       setError(err instanceof Error ? err.message : "Couldn't save your changes.");
       return false;
     } finally {

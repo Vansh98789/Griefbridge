@@ -57,7 +57,7 @@ export default function SettingsPage() {
         if (!cancelled) setUsage(data);
       } catch (err) {
         // The numbers are a courtesy; the page works without them.
-        console.error("Failed to load usage:", err);
+        console.warn("Failed to load usage:", err);
       }
     })();
     return () => {
@@ -79,7 +79,7 @@ export default function SettingsPage() {
         const data = await response.json();
         if (!cancelled) setKept({ enabled: !!data.enabled, savedCount: data.savedCount ?? 0 });
       } catch (err) {
-        console.error("Failed to load conversation setting:", err);
+        console.warn("Failed to load conversation setting:", err);
       }
     })();
     return () => {
@@ -100,7 +100,7 @@ export default function SettingsPage() {
       const data = await response.json();
       setKept({ enabled: !!data.enabled, savedCount: data.savedCount ?? 0 });
     } catch (err) {
-      console.error("Failed to change conversation setting:", err);
+      console.warn("Failed to change conversation setting:", err);
       setKeptError(err instanceof Error ? err.message : "We couldn't save that change just now.");
     } finally {
       setKeptBusy(false);
@@ -116,7 +116,7 @@ export default function SettingsPage() {
       setKept((prev) => (prev ? { ...prev, savedCount: 0 } : prev));
       setConfirmClear(false);
     } catch (err) {
-      console.error("Failed to delete saved conversation:", err);
+      console.warn("Failed to delete saved conversation:", err);
       setKeptError(err instanceof Error ? err.message : "We couldn't delete that just now.");
     } finally {
       setKeptBusy(false);
@@ -151,7 +151,7 @@ export default function SettingsPage() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       setDownloadMessage("Your copy has been saved to your downloads.");
     } catch (err) {
-      console.error("Failed to export:", err);
+      console.warn("Failed to export:", err);
       setDownloadError(err instanceof Error ? err.message : "We couldn't prepare your copy just now.");
     } finally {
       setDownloading(false);
@@ -172,7 +172,7 @@ export default function SettingsPage() {
       setRemoveOpen(false);
       setTyped("");
     } catch (err) {
-      console.error("Failed to remove everything:", err);
+      console.warn("Failed to remove everything:", err);
       setRemoveError(err instanceof Error ? err.message : "We couldn't remove everything just now.");
     } finally {
       setRemoving(false);

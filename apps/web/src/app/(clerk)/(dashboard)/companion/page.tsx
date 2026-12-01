@@ -62,7 +62,7 @@ export default function CompanionPage() {
         }
       } catch (err) {
         // Saved conversations are optional: the Companion works without them.
-        console.error("Failed to load saved conversation:", err);
+        console.warn("Failed to load saved conversation:", err);
         if (!cancelled) setSaving(false);
       }
     })();
@@ -82,7 +82,7 @@ export default function CompanionPage() {
       });
       if (!response.ok) throw new Error(await readApiError(response));
     } catch (err) {
-      console.error("Failed to save conversation:", err);
+      console.warn("Failed to save conversation:", err);
     }
   };
 

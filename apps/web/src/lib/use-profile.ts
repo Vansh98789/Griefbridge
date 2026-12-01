@@ -20,7 +20,7 @@ export function useProfile() {
         if (!cancelled) setProfile(data.profile ?? null);
       } catch (err) {
         // The profile is a nicety; the app works without it.
-        console.error("Failed to load profile:", err);
+        console.warn("Failed to load profile:", err);
       } finally {
         if (!cancelled) setLoaded(true);
       }

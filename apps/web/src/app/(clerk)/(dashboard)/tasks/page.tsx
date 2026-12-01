@@ -38,7 +38,7 @@ export default function TasksPage() {
         const data = await response.json();
         if (!cancelled) setTasks(data.tasks);
       } catch (err) {
-        console.error("Failed to load tasks:", err);
+        console.warn("Failed to load tasks:", err);
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Could not load your checklist.");
         }
@@ -69,7 +69,7 @@ export default function TasksPage() {
       });
       if (!response.ok) throw new Error(await readApiError(response));
     } catch (err) {
-      console.error("Failed to save task:", err);
+      console.warn("Failed to save task:", err);
       setCompleted(id, !next);
       setError("Couldn't save that change. Please try again.");
     }
@@ -89,7 +89,7 @@ export default function TasksPage() {
       const data = await response.json();
       setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...data.task } : t)));
     } catch (err) {
-      console.error("Failed to save date:", err);
+      console.warn("Failed to save date:", err);
       setError("Couldn't save that date. Please try again.");
     }
   };

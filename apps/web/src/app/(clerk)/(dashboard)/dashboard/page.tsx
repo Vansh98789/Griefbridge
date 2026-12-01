@@ -94,7 +94,7 @@ export default function DashboardPage() {
         if (!cancelled) setSummary(data);
       } catch (err) {
         // The panels still work without the numbers.
-        console.error("Failed to load the dashboard summary:", err);
+        console.warn("Failed to load the dashboard summary:", err);
         if (!cancelled) setSummaryFailed(true);
       }
     })();

@@ -29,7 +29,13 @@ export function useApi() {
       if (!token) throw new Error("You are signed out. Please sign in again.");
       const headers = new Headers(init.headers);
       headers.set("Authorization", `Bearer ${token}`);
-      return fetch(`${API_URL}${path}`, { ...init, headers });
+      try {
+        return await fetch(`${API_URL}${path}`, { ...init, headers });
+      } catch {
+        // The browser couldn't reach the API at all: it isn't running, the network dropped, or a
+        // server error came back without CORS headers. Callers show this message to the person.
+        throw new Error("We couldn't reach GriefBridge just now. Please try again in a moment.");
+      }
     },
     []
   );
