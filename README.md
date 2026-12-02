@@ -124,7 +124,8 @@ cp .env.example apps/web/.env.local
 # Backend
 cp .env.example apps/api/.env
 # Fill in: GEMINI_API_KEY, GROQ_API_KEY, DATABASE_URL, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, FRONTEND_URL
-# Optional: R2_* (Cloudflare R2, private bucket) to keep original files and show photo previews
+# Optional: R2_* (Cloudflare R2, private bucket) to keep original files. Without it they are kept
+# in apps/api/uploads on your machine (LOCAL_STORAGE_ENABLED=true), so photos still show locally.
 # Web app: set NEXT_PUBLIC_GEMINI_TIER=paid only if your Gemini key really is on Google's paid plan.
 # It changes what the Settings page tells people. On the free plan Google's terms let it use what
 # is sent to improve its products, so keep it as "free" (the default) unless you have switched.

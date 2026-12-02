@@ -37,6 +37,17 @@ class Settings(BaseSettings):
     R2_SECRET_ACCESS_KEY: Optional[str] = None
     R2_BUCKET_NAME: str = "griefbridge-uploads"
 
+    # Without R2, originals are kept on this machine's disk (apps/api/uploads) so photos and
+    # recordings can still be viewed and played. Fine for local use; on a hosted server the disk is
+    # usually wiped on every deploy, so use R2 there (or set LOCAL_STORAGE_ENABLED=false).
+    LOCAL_STORAGE_ENABLED: bool = True
+    LOCAL_STORAGE_DIR: str = "uploads"
+    # The address the browser uses to reach this API, for links to locally stored files.
+    API_PUBLIC_URL: str = "http://localhost:8000"
+    # Signs the file links. If empty, a new one is made each time the API starts, which only means
+    # links from before a restart stop working (the pages ask for fresh ones).
+    FILE_LINK_SECRET: str = ""
+
     # CORS
     FRONTEND_URL: str = "http://localhost:3000"
 
