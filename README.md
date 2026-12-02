@@ -175,9 +175,13 @@ stand-ins, so they need no keys and no network.
 ### 4. Start the Frontend
 
 ```bash
-# In a new terminal, from the griefbridge root:
-pnpm --filter @griefbridge/web dev
+# From the griefbridge root: starts the API (port 8000) and the web app (port 3000) together.
+# The API part updates the database first (alembic upgrade head), using apps/api/.venv.
+pnpm dev
 ```
+
+Only the web app: `pnpm --filter @griefbridge/web dev`. Only the API: `pnpm --filter @griefbridge/api dev`.
+If pages say "We couldn't reach GriefBridge just now", the API isn't running.
 
 Open [http://localhost:3000](http://localhost:3000)
 

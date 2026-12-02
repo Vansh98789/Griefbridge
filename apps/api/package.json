@@ -1,0 +1,9 @@
+{
+  "name": "@griefbridge/api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FastAPI backend. This file only exists so `pnpm dev` at the repo root starts the API next to the web app; the API itself is Python (see requirements.txt).",
+  "scripts": {
+    "dev": "node scripts/dev.mjs"
+  }
+}
