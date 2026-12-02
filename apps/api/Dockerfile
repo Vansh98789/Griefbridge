@@ -5,11 +5,15 @@
 
 FROM python:3.12-slim
 
+# LOCAL_STORAGE_ENABLED=false: a container's disk is usually wiped on redeploy, so originals
+# aren't kept there. Set the R2_* variables to keep them.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PORT=8000
+    PORT=8000 \
+    LOCAL_STORAGE_ENABLED=false
+
 
 WORKDIR /app
 

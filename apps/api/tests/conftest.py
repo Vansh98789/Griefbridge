@@ -17,9 +17,15 @@ from sqlalchemy.pool import StaticPool
 from app.core.auth import get_current_user_id
 from app.core.config import settings
 from app.core.database import Base, get_db
-from app.routers import account, conversations, dashboard, drafts, estate, notifications, profile, usage, vault
+from app.routers import account, conversations, dashboard, drafts, estate, files, notifications, profile, usage, vault
 from app.services import document_processor as dp
 from app.services import storage_service
+
+@pytest.fixture(autouse=True)
+def _no_local_file_storage(monkeypatch):
+    """Tests never write to the real uploads folder; test_local_storage.py points it at a temp dir."""
+    monkeypatch.setattr(settings, "LOCAL_STORAGE_ENABLED", False)
+
 
 @pytest.fixture(autouse=True)
 def _no_usage_limits(monkeypatch):
@@ -63,6 +69,7 @@ async def client(engine, current_user):
     app.include_router(dashboard.router)
     app.include_router(account.router)
     app.include_router(conversations.router)
+    app.include_router(files.router)
     app.include_router(usage.router)
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_current_user_id] = lambda: current_user["id"]

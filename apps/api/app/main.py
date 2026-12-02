@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 from app.core.config import settings
 from app.core.database import init_db
-from app.routers import account, conversations, dashboard, drafts, estate, health, notifications, profile, usage, vault
+from app.routers import account, conversations, dashboard, drafts, estate, files, health, notifications, profile, usage, vault
 
 
 logger = logging.getLogger("griefbridge")
@@ -71,6 +71,7 @@ app.include_router(notifications.router)
 app.include_router(dashboard.router)
 app.include_router(account.router)
 app.include_router(conversations.router)
+app.include_router(files.router)
 app.include_router(usage.router)
 
 
