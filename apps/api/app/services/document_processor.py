@@ -19,7 +19,7 @@ from datetime import date
 from pypdf import PdfReader
 from app.services.extraction_schema import normalize_extracted_data
 from app.services.gemini_client import gemini_generate, image_part
-from app.services.groq_client import groq_json_completion
+from app.services.json_completion import json_completion
 
 logger = logging.getLogger(__name__)
 
@@ -208,7 +208,7 @@ async def process_document(file_path: str, file_name: str) -> dict:
         document_text=raw_text,
     )
 
-    raw_json = await groq_json_completion(prompt, max_tokens=4096, temperature=0.1)
+    raw_json = await json_completion(prompt, max_tokens=4096, temperature=0.1)
 
     # Strip accidental markdown fences
     raw_json = raw_json.replace("```json", "").replace("```", "").strip()

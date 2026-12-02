@@ -15,7 +15,59 @@ export function getGemini(): GoogleGenAI {
 
 /** Model names change often, so this is configurable. See GEMINI_MODEL in .env.example. */
 export function getGeminiModel(): string {
-  return process.env.GEMINI_MODEL ?? "gemini-3.8-flash";
+  return process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+}
+
+/**
+ * Tried in order when the main model is overloaded or out of quota. Free-tier models often answer
+ * "503 high demand" for minutes at a time; without a fallback every message fails. The defaults
+ * answered when this was written; override with GEMINI_FALLBACK_MODELS (comma-separated).
+ */
+export const DEFAULT_FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"];
+
+/** The main model first, then the fallbacks, each listed once. */
+export function geminiModels(env: Record<string, string | undefined> = process.env): string[] {
+  const main = env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
+  const fallbacks =
+    env.GEMINI_FALLBACK_MODELS !== undefined
+      ? env.GEMINI_FALLBACK_MODELS.split(",").map((name) => name.trim()).filter(Boolean)
+      : DEFAULT_FALLBACK_MODELS;
+  return [...new Set([main, ...fallbacks])];
+}
+
+/**
+ * True for errors where another model may well succeed: overloaded (503), out of quota or rate
+ * limited (429), a server error (500, 502, 504), or a model that doesn't exist for this key (404).
+ * A bad request (400) or a bad key (401, 403) would fail the same way on every model.
+ */
+export function isRetryableModelError(error: unknown): boolean {
+  const status = Number((error as { status?: unknown })?.status);
+  if ([404, 429, 500, 502, 503, 504].includes(status)) return true;
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /\b(503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded)\b/i.test(message);
+}
+
+/**
+ * Runs `call` with each model in turn until one succeeds. Only errors that another model may avoid
+ * move on to the next one; anything else is thrown straight away. If every model fails, the last
+ * error is thrown.
+ */
+export async function withModelFallback<T>(
+  call: (model: string) => Promise<T>,
+  models: string[] = geminiModels()
+): Promise<T> {
+  let lastError: unknown;
+  for (const [index, model] of models.entries()) {
+    try {
+      return await call(model);
+    } catch (error) {
+      lastError = error;
+      if (!isRetryableModelError(error)) throw error;
+      const next = models[index + 1];
+      console.warn(`Gemini model ${model} is unavailable right now${next ? `; trying ${next}` : ""}.`);
+    }
+  }
+  throw lastError;
 }
 
 /**

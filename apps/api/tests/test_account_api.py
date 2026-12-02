@@ -13,7 +13,7 @@ def letters(monkeypatch):
     async def fake_completion(prompt, **kwargs):
         return json.dumps({"subject": "Notice", "body": "Dear team,\n[YOUR NAME]", "factsUsed": []})
 
-    monkeypatch.setattr(letter_service, "groq_json_completion", fake_completion)
+    monkeypatch.setattr(letter_service, "json_completion", fake_completion)
 
 
 async def fill_account(client, fake_ai, letters):

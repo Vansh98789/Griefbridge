@@ -67,7 +67,7 @@ Upload photos, voice memos, and videos:
 | **Backend** | FastAPI (Python), SQLAlchemy async |
 | **Migrations** | Alembic |
 | **AI (Gemini, free tier)** | Companion chat, memorial chat, scanned-document OCR, photo descriptions, embeddings, transcripts Groq can't do |
-| **AI (Groq, free tier)** | Audio transcription (Whisper large-v3-turbo), document extraction (Llama 3.3 70B) |
+| **AI (Groq, free tier)** | Audio transcription (Whisper large-v3-turbo), document reading and letter drafts (gpt-oss-120b). If Groq is missing or fails, Gemini does this work instead |
 | **Database** | PostgreSQL, e.g. Neon (free tier, serverless) |
 | **File storage (optional)** | Cloudflare R2, private bucket (free tier) |
 | **Auth** | Clerk |
@@ -175,9 +175,13 @@ stand-ins, so they need no keys and no network.
 ### 4. Start the Frontend
 
 ```bash
-# In a new terminal, from the griefbridge root:
-pnpm --filter @griefbridge/web dev
+# From the griefbridge root: starts the API (port 8000) and the web app (port 3000) together.
+# The API part updates the database first (alembic upgrade head), using apps/api/.venv.
+pnpm dev
 ```
+
+Only the web app: `pnpm --filter @griefbridge/web dev`. Only the API: `pnpm --filter @griefbridge/api dev`.
+If pages say "We couldn't reach GriefBridge just now", the API isn't running.
 
 Open [http://localhost:3000](http://localhost:3000)
 

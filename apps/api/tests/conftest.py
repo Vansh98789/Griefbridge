@@ -143,5 +143,5 @@ def fake_ai(monkeypatch):
 
     monkeypatch.setattr(vault, "transcribe_with_gemini", fake_gemini_transcribe)
     monkeypatch.setattr(vault, "describe_photo", fake_describe)
-    monkeypatch.setattr(dp, "groq_json_completion", fake_groq)
+    monkeypatch.setattr(dp, "json_completion", fake_groq)
     return {"state": state, "calls": calls}
