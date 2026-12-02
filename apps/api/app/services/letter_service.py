@@ -26,7 +26,7 @@ from datetime import date
 from typing import Any, Optional
 
 from app.models.estate import ActionItem, EstateDocument
-from app.services.groq_client import groq_json_completion
+from app.services.json_completion import json_completion
 
 logger = logging.getLogger(__name__)
 
@@ -255,7 +255,7 @@ async def generate_letter(
 ) -> GeneratedLetter:
     facts = build_facts(task, document)
     try:
-        raw = await groq_json_completion(build_prompt(task, facts), max_tokens=1500, temperature=0.3)
+        raw = await json_completion(build_prompt(task, facts), max_tokens=1500, temperature=0.3)
     except Exception as e:  # network, rate limit, missing key...
         logger.warning("Letter generation failed: %s", e)
         raise DraftError(GENERIC_ERROR)

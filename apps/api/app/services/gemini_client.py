@@ -37,22 +37,54 @@ def _get_client() -> genai.Client:
     return _client
 
 
+# Errors where another model may well succeed: overloaded, out of quota, a server error, or a model
+# this key can't use. A bad request or bad key fails the same way on every model, so it isn't retried.
+RETRYABLE_MODEL_STATUSES = {404, 429, 500, 502, 503, 504}
+
+
+def gemini_models() -> list[str]:
+    """GEMINI_MODEL first, then GEMINI_FALLBACK_MODELS, each listed once."""
+    names = [settings.GEMINI_MODEL, *settings.GEMINI_FALLBACK_MODELS.split(",")]
+    return list(dict.fromkeys(name.strip() for name in names if name and name.strip()))
+
+
+def is_retryable_model_error(error: Exception) -> bool:
+    status = getattr(error, "code", None)
+    return isinstance(status, int) and status in RETRYABLE_MODEL_STATUSES
+
+
 async def gemini_generate(
     contents: Any,
     *,
     temperature: float = 0.2,
     max_output_tokens: int = 2048,
+    json_mode: bool = False,
 ) -> str:
-    """Generate text from a prompt, or from a list mixing prompt strings and media parts."""
-    response = await _get_client().aio.models.generate_content(
-        model=settings.GEMINI_MODEL,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            temperature=temperature,
-            max_output_tokens=max_output_tokens,
-        ),
-    )
-    return response.text or ""
+    """Generate text from a prompt, or from a list mixing prompt strings and media parts.
+
+    With json_mode, Gemini is asked to return only JSON.
+
+    If the main model is overloaded or out of quota, the next model in the list is tried. Free-tier
+    models often answer "503 high demand" for minutes at a time.
+    """
+    models = gemini_models()
+    for index, model in enumerate(models):
+        try:
+            response = await _get_client().aio.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    temperature=temperature,
+                    max_output_tokens=max_output_tokens,
+                    response_mime_type="application/json" if json_mode else None,
+                ),
+            )
+            return response.text or ""
+        except Exception as e:
+            if not is_retryable_model_error(e) or index == len(models) - 1:
+                raise
+            print(f"Gemini model {model} is unavailable right now ({getattr(e, 'code', '?')}); trying {models[index + 1]}.")
+    raise RuntimeError("No Gemini model is configured.")  # only if the list is empty
 
 
 def image_part(data: bytes, mime_type: str) -> types.Part:

@@ -67,7 +67,7 @@ Upload photos, voice memos, and videos:
 | **Backend** | FastAPI (Python), SQLAlchemy async |
 | **Migrations** | Alembic |
 | **AI (Gemini, free tier)** | Companion chat, memorial chat, scanned-document OCR, photo descriptions, embeddings, transcripts Groq can't do |
-| **AI (Groq, free tier)** | Audio transcription (Whisper large-v3-turbo), document extraction (Llama 3.3 70B) |
+| **AI (Groq, free tier)** | Audio transcription (Whisper large-v3-turbo), document reading and letter drafts (gpt-oss-120b). If Groq is missing or fails, Gemini does this work instead |
 | **Database** | PostgreSQL, e.g. Neon (free tier, serverless) |
 | **File storage (optional)** | Cloudflare R2, private bucket (free tier) |
 | **Auth** | Clerk |

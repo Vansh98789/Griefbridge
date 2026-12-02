@@ -22,7 +22,7 @@ def letter_ai(monkeypatch):
             raise reply
         return reply if isinstance(reply, str) else json.dumps(reply)
 
-    monkeypatch.setattr(letter_service, "groq_json_completion", fake_completion)
+    monkeypatch.setattr(letter_service, "json_completion", fake_completion)
     return state
 
 

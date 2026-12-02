@@ -3,9 +3,9 @@ import { auth } from "@clerk/nextjs/server";
 import {
   CHAT_SAFETY_SETTINGS,
   getGemini,
-  getGeminiModel,
   parseTurns,
   toGeminiHistory,
+  withModelFallback,
 } from "@/lib/gemini";
 import { fetchProfile, profilePromptSection } from "@/lib/profile";
 import { fetchMemoryLines } from "@/lib/companion-context";
@@ -69,22 +69,27 @@ export async function POST(req: NextRequest) {
       ? `\n\nMemories and context about this person:\n${contextLines.join("\n")}`
       : "";
 
-    const chat = getGemini().chats.create({
-      model: getGeminiModel(),
-      history: toGeminiHistory(turns),
-      config: {
-        systemInstruction:
-          MEMORIAL_SYSTEM_PROMPT +
-          profilePromptSection(profile) +
-          memoryContextStr +
-          (suggestsSelfHarm(lastUserMessage) ? MEMORIAL_CRISIS_ADDENDUM : ""),
-        temperature: 0.75,
-        maxOutputTokens: 800,
-        safetySettings: CHAT_SAFETY_SETTINGS,
-      },
+    const systemInstruction =
+      MEMORIAL_SYSTEM_PROMPT +
+      profilePromptSection(profile) +
+      memoryContextStr +
+      (suggestsSelfHarm(lastUserMessage) ? MEMORIAL_CRISIS_ADDENDUM : "");
+    // If the main model is overloaded or out of quota, the next model in the list answers instead.
+    const text = await withModelFallback(async (model) => {
+      const chat = getGemini().chats.create({
+        model,
+        history: toGeminiHistory(turns),
+        config: {
+          systemInstruction,
+          temperature: 0.75,
+          maxOutputTokens: 800,
+          safetySettings: CHAT_SAFETY_SETTINGS,
+        },
+      });
+      const result = await chat.sendMessage({ message: lastUserMessage });
+      return result.text ?? "";
     });
-    const result = await chat.sendMessage({ message: lastUserMessage });
-    const reply = (result.text ?? "").trim() || FALLBACK_REPLY;
+    const reply = text.trim() || FALLBACK_REPLY;
     // If their words suggest they may harm themselves, a gentle pointer to real support is added
     // in code, whatever the AI wrote.
     const content = suggestsSelfHarm(lastUserMessage) ? `${reply}\n\n${URGENT_SUPPORT_NOTE}` : reply;

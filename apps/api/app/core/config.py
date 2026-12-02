@@ -16,12 +16,14 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     # Used for scanned-document OCR and the memorial profile. Change here if Google retires it.
     GEMINI_MODEL: str = "gemini-3.8-flash"
+    # Tried in order when GEMINI_MODEL is overloaded (503) or out of quota (429). Comma-separated.
+    GEMINI_FALLBACK_MODELS: str = "gemini-3.5-flash-lite,gemini-3.6-flash"
     GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
 
     # Groq (FREE tier — get key at https://console.groq.com/keys)
     # Used for audio transcription (Whisper) and document extraction.
     GROQ_API_KEY: str = ""
-    GROQ_CHAT_MODEL: str = "llama-3.3-70b-versatile"
+    GROQ_CHAT_MODEL: str = "openai/gpt-oss-120b"
     GROQ_WHISPER_MODEL: str = "whisper-large-v3-turbo"
 
     # Auth (Clerk JWT verification — FREE)

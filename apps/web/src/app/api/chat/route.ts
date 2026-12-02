@@ -21,9 +21,9 @@ import { checkUsage } from "@/lib/usage";
 import {
   CHAT_SAFETY_SETTINGS,
   getGemini,
-  getGeminiModel,
   parseTurns,
   toGeminiHistory,
+  withModelFallback,
   type ChatTurn,
 } from "@/lib/gemini";
 
@@ -74,19 +74,22 @@ const SUPPORT_ONLY_ADDENDUM = `
 RIGHT NOW the person is in acute distress. Reply in support mode only: 2-4 gentle sentences that stay with their feelings. Do NOT mention tasks, deadlines, paperwork, forms, insurance, taxes, legal or financial matters, or any next steps. Set distressLevel above 6 and mode to "support".`;
 
 async function askModel(turns: ChatTurn[], systemInstruction: string): Promise<string> {
-  const chat = getGemini().chats.create({
-    model: getGeminiModel(),
-    history: toGeminiHistory(turns),
-    config: {
-      systemInstruction,
-      temperature: 0.7,
-      maxOutputTokens: 1024,
-      responseMimeType: "application/json",
-      safetySettings: CHAT_SAFETY_SETTINGS,
-    },
+  // If the main model is overloaded or out of quota, the next model in the list answers instead.
+  return withModelFallback(async (model) => {
+    const chat = getGemini().chats.create({
+      model,
+      history: toGeminiHistory(turns),
+      config: {
+        systemInstruction,
+        temperature: 0.7,
+        maxOutputTokens: 1024,
+        responseMimeType: "application/json",
+        safetySettings: CHAT_SAFETY_SETTINGS,
+      },
+    });
+    const result = await chat.sendMessage({ message: turns[turns.length - 1].content });
+    return result.text ?? "";
   });
-  const result = await chat.sendMessage({ message: turns[turns.length - 1].content });
-  return result.text ?? "";
 }
 
 export async function POST(req: NextRequest) {

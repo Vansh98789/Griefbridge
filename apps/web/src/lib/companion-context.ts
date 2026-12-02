@@ -9,8 +9,9 @@
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-/** How long to wait for the API before answering without the extra context. */
-export const CONTEXT_TIMEOUT_MS = 4000;
+/** How long to wait for the API before answering without the extra context. A memory search makes a
+ * few database round-trips and one Gemini embedding call, which together can take several seconds. */
+export const CONTEXT_TIMEOUT_MS = 10000;
 
 export const COMPANION_MEMORY_LIMIT = 3;
 export const COMPANION_TASK_LIMIT = 3;
@@ -87,6 +88,15 @@ export function taskSection(titles: string[]): string {
   );
 }
 
+/** One short line for the log: the error's name and message (and network code), not the whole object. */
+export function describeFailure(error: unknown): string {
+  if (error instanceof Error) {
+    const code = (error as { cause?: { code?: unknown } }).cause?.code;
+    return `${error.name}: ${error.message}${code ? ` (${String(code)})` : ""}`;
+  }
+  return String(error);
+}
+
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 
 /**
@@ -112,7 +122,7 @@ export async function fetchMemoryLines(
     const data = await response.json();
     return Array.isArray(data?.memories) ? memoryLines(data.memories, perMemoryLimit) : null;
   } catch (error) {
-    console.error("Memory search failed:", error);
+    console.warn(`Memory search unavailable, replying without saved memories: ${describeFailure(error)}`);
     return null;
   }
 }
@@ -136,7 +146,7 @@ export async function fetchOpenTaskTitles(
       .filter(Boolean)
       .slice(0, COMPANION_TASK_LIMIT);
   } catch (error) {
-    console.error("Task lookup failed:", error);
+    console.warn(`Task lookup unavailable, replying without open tasks: ${describeFailure(error)}`);
     return null;
   }
 }

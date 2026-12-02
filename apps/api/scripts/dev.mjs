@@ -43,17 +43,41 @@ if (migrate.status !== 0) {
   console.error("[api] The database update failed (see above). Starting the API anyway so the error stays visible.");
 }
 
-console.log(`[api] Starting the API on http://localhost:${port}`);
-const server = spawn(python, ["-m", "uvicorn", "app.main:app", "--reload", "--port", port], {
-  cwd: apiDir,
-  stdio: "inherit",
-});
+// Only the app code is watched. Watching everything (tests, migrations, uploads, .venv) restarts the
+// server far more often than needed, and every restart is a chance for it to stop on Windows.
+const uvicornArgs = ["-m", "uvicorn", "app.main:app", "--reload", "--reload-dir", "app", "--port", port];
 
+// If the API stops on its own (a crash, or a reload that doesn't come back), it is started again,
+// so the app never sits there saying "We couldn't reach GriefBridge". If it keeps stopping straight
+// away, it waits a little longer each time and says so.
+const QUICK_EXIT_MS = 10_000;
+const MAX_WAIT_MS = 30_000;
+let server = null;
 let stopping = false;
+let quickExits = 0;
+
+function start() {
+  console.log(`[api] Starting the API on http://localhost:${port}`);
+  const startedAt = Date.now();
+  server = spawn(python, uvicornArgs, { cwd: apiDir, stdio: "inherit" });
+  server.on("exit", (code) => {
+    if (stopping) return;
+    quickExits = Date.now() - startedAt < QUICK_EXIT_MS ? quickExits + 1 : 0;
+    const wait = Math.min(1000 * 2 ** quickExits, MAX_WAIT_MS);
+    console.error(`[api] The API stopped (exit code ${code}). Starting it again in ${Math.round(wait / 1000)}s...`);
+    if (quickExits >= 3) {
+      console.error("[api] It keeps stopping right after it starts. The error above it is the cause.");
+    }
+    setTimeout(() => {
+      if (!stopping) start();
+    }, wait);
+  });
+}
+
 function stop() {
   if (stopping) return;
   stopping = true;
-  if (server.exitCode !== null) return;
+  if (!server || server.exitCode !== null) return;
   if (isWindows) {
     // /T stops uvicorn's reloader child too, so nothing is left holding the port.
     spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"], { stdio: "ignore" });
@@ -70,7 +94,4 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
 }
 process.on("exit", stop);
 
-server.on("exit", (code) => {
-  if (!stopping) console.error(`[api] The API stopped (exit code ${code}).`);
-  process.exit(code ?? 0);
-});
+start();
