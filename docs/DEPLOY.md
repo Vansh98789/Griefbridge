@@ -6,6 +6,18 @@
 
 The website goes on **Vercel**, the API on **Render**, and the database stays on **Neon**. All three have free tiers, and you do not need a domain.
 
+## Quickest way: everything on Render with one Blueprint
+
+The repo has a [`render.yaml`](../render.yaml) that describes both the API and the website.
+
+1. On [render.com](https://render.com), choose **New → Blueprint** and pick this repo.
+2. Render lists the two services (`griefbridge-api` and `griefbridge-web`) and asks for the secret values once: the database URL, the Gemini and Groq keys, and the Clerk keys.
+3. Click **Apply**. If Render changed a service name, open `render.yaml` and fix `FRONTEND_URL` (API) and `NEXT_PUBLIC_API_URL` (website) to match the real addresses, then redeploy the website.
+
+The free website instance has 512 MB of memory and a Next.js build can run out of it. If the website build fails for that reason, deploy the website on Vercel using the steps below and keep only the API on Render.
+
+## Or split it: Vercel for the website, Render for the API
+
 ## 1. API on Render
 
 1. On [render.com](https://render.com), choose **New → Web Service** and connect this repo.
